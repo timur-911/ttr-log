@@ -1,0 +1,44 @@
+'use strict';
+// Text-layer parser for the Chengdu 2026 daily umpire schedule template.
+function parseSchedulePages(pages, officialList, teamList) {
+  const norm=s=>s.normalize('NFKC').replace(/[‐‑–—]/g,'-').replace(/\s+/g,' ').trim().toUpperCase();
+  const codes=new Set(teamList.map(t=>t.code));
+  const result=[]; let date=null;
+  for(const page of pages){
+    const items=page.items.filter(i=>i.str.trim()).map(i=>({s:i.str,x:i.transform[4]*841.68/page.width,y:(page.height-i.transform[5])*595.2/page.height}));
+    const lines=(a)=>{let rows=[];for(const i of [...a].sort((a,b)=>a.y-b.y)){let r=rows.find(r=>Math.abs(r.y-i.y)<3);if(!r){r={y:i.y,items:[]};rows.push(r);}r.items.push(i);}return rows.map(r=>({y:r.y,s:r.items.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ').replace(/\s+/g,' ').trim()}));};
+    const footer=norm(lines(items.filter(i=>i.y>510)).map(r=>r.s).join(' '));
+    const dm=footer.match(/\b(\d{1,2})\s+(NOVEMBER|DECEMBER)\s+2026\b/);
+    if(!dm)throw Error('Could not identify schedule date in PDF footer.');
+    const d=`2026-${dm[2]==='NOVEMBER'?'11':'12'}-${dm[1].padStart(2,'0')}`;
+    if(date&&date!==d)throw Error('Import one competition day at a time.');date=d;
+    const times=lines(items.filter(i=>i.x<90&&i.y>170&&i.y<515)).filter(r=>/^\d{1,2}:\d{2}$/.test(r.s));
+    const qualifiers=lines(items.filter(i=>i.x>=90&&i.x<143&&i.y>170&&i.y<515));
+    if(!times.length)throw Error('No scheduled time rows found.');
+    for(let table=1;table<=2;table++){
+      const left=143+(table-1)*122.3,right=left+122.3;
+      const rr=lines(items.filter(i=>i.x>=left&&i.x<right&&i.y>170&&i.y<515));
+      for(let j=0;j<rr.length;j++){
+        const pair=norm(rr[j].s).match(/^(G[12]|SF|FINAL|\d+\s*[-–]\s*\d+\s*POS\.?)?\s*([A-Z]{3})\s*\/\s*([A-Z]{3})$/);
+        if(!pair)continue;
+        const time=times.find(t=>t.y>rr[j].y&&t.y-rr[j].y<52);
+        if(!time)throw Error('Cannot associate match with scheduled time: '+rr[j].s);
+        if(!codes.has(pair[2])||!codes.has(pair[3])||pair[2]===pair[3])throw Error('Unknown or repeated team: '+rr[j].s);
+        const lookup=r=>{if(!r)throw Error('Missing official');const s=norm(r.s).replace(/^\d+\s*/, '');const found=officialList.filter(o=>norm(o.name+' '+o.association_code)===s);if(found.length!==1)throw Error('Unknown or ambiguous official: '+r.s);return found[0].id;};
+        const u=rr[j+1],a=rr[j+2];if(!u||!a||u.y-rr[j].y>40||a.y-rr[j].y>70)throw Error('Missing officials for '+rr[j].s);
+        const uid=lookup(u),aid=lookup(a);if(uid===aid)throw Error('Same U and AU');
+        const q=qualifiers.find(r=>Math.abs(r.y-time.y)<6)?.s||'';
+        result.push({match_date:date,scheduled_time:time.s.padStart(5,'0'),table_number:table,stage:pair[1]||null,team_a:pair[2],team_b:pair[3],umpire_id:uid,assistant_umpire_id:aid,time_qualifier:/not before/i.test(q)?'NB':/followed by/i.test(q)?'FB':null});j+=2;
+      }
+    }
+    // Refuse incomplete pages rather than silently losing matches.
+    if(result.length!==times.length*2)throw Error('Incomplete or unsupported layout: expected '+times.length*2+' T1/T2 matches, found '+result.length+'.');
+  }
+  if(!result.length||new Set(result.map(r=>r.match_date+r.scheduled_time+r.table_number)).size!==result.length)throw Error('Empty or duplicate schedule rows.');
+  return result.sort((a,b)=>a.scheduled_time.localeCompare(b.scheduled_time)||a.table_number-b.table_number);
+}
+let scheduleDraft=[];
+function scheduleMessage(s){$('pdfMessage').textContent=s;}
+function previewSchedule(){const cols=['Date','Time','Table','Group / stage','Team A','Team B','Umpire','Assistant umpire','Action'];$('pdfPreview').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+scheduleDraft.map(r=>'<tr>'+[r.match_date,r.scheduled_time,r.table_number,r.stage||r.old.stage,r.team_a,r.team_b,name(officials,r.umpire_id),name(officials,r.assistant_umpire_id),r.changed?'Update':'No change'].map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</tbody>';$('pdfApply').disabled=!scheduleDraft.some(r=>r.changed);}
+$('pdfFile').onchange=async()=>{scheduleDraft=[];$('pdfApply').disabled=true;$('pdfPreview').replaceChildren();try{if(role!=='admin')throw Error('Administrator only.');const f=$('pdfFile').files[0];if(!f)return;if(f.size>15*1024*1024)throw Error('PDF exceeds 15 MB.');$('pdfFile').disabled=true;scheduleMessage('Reading PDF…');if(!window.pdfjsLib)throw Error('PDF reader unavailable. Check internet access and reload.');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;let pages=[];try{for(let i=1;i<=doc.numPages;i++){const p=await doc.getPage(i),vp=p.getViewport({scale:1});pages.push({width:vp.width,height:vp.height,items:(await p.getTextContent()).items});}}finally{await doc.destroy();}await loadRefs();await loadReviews();const parsed=parseSchedulePages(pages,officials,teams);scheduleDraft=parsed.map(r=>{const old=matches.find(m=>m.match_date===r.match_date&&m.table_number===r.table_number&&m.scheduled_time.slice(0,5)===r.scheduled_time);if(!old)throw Error('No existing slot: '+r.match_date+' '+r.scheduled_time+' T'+r.table_number+'. Update general schedule manually.');const patch={team_a:r.team_a,team_b:r.team_b,umpire_id:r.umpire_id,assistant_umpire_id:r.assistant_umpire_id,stage:r.stage||old.stage,time_qualifier:r.time_qualifier};if(reviews.some(x=>x.match_id===old.id)&&(old.team_a!==r.team_a||old.team_b!==r.team_b))throw Error('Existing TTR records prevent changing teams for '+r.scheduled_time+' T'+r.table_number);return {...r,old,patch,changed:Object.keys(patch).some(k=>patch[k]!==old[k])};});previewSchedule();scheduleMessage(`${scheduleDraft.length} matches found. Check teams and officials before applying.`);}catch(e){scheduleDraft=[];scheduleMessage(e.message);}finally{$('pdfFile').disabled=false;}};
+$('pdfApply').onclick=async()=>{if(role!=='admin'||!scheduleDraft.length)return;if(!confirm('Apply these schedule changes to the shared database?'))return;let n=0;$('pdfApply').disabled=true;$('pdfFile').disabled=true;try{await loadReviews();for(const r of scheduleDraft.filter(r=>r.changed)){if(reviews.some(x=>x.match_id===r.old.id)&&(r.old.team_a!==r.team_a||r.old.team_b!==r.team_b))throw Error('Match now has TTR records. Recheck schedule.');let q=db.from('team_matches').update(r.patch).eq('id',r.old.id).eq('competition_id',C);for(const k of Object.keys(r.patch))q=r.old[k]==null?q.is(k,null):q.eq(k,r.old[k]);const {data,error}=await q.select('id');if(error||data?.length!==1)throw Error(error?.message||'Schedule changed since preview. Reload PDF.');n++;}scheduleMessage(`${n} slots updated successfully. Both observers: use Refresh data before entering the next review.`);scheduleDraft=[];await loadRefs();await loadReviews();}catch(e){scheduleMessage(`${n} slots updated before interruption. ${e.message} Re-select PDF to retry remaining changes.`);}finally{$('pdfFile').disabled=false;$('pdfFile').value='';$('pdfApply').disabled=true;}};
