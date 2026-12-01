@@ -53,3 +53,6 @@ Legal Service Toss Height requires 16.00 cm or more; Legal Service Toss Angle re
 
 ## v0.6.7
 Journal displays Added (UTC+8) as the first column, based on the original server created_at timestamp, formatted in Chengdu local time (Asia/Shanghai) with date and seconds. Editing does not change the original creation time. Existing newest-first sorting and raw export timestamps are unchanged. No migration.
+
+## v0.6.8
+Journal Added (UTC+8) displays only HH:mm:ss; the separate match Date column remains unchanged. Sorting and raw export timestamps are unchanged. No migration.
