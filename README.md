@@ -26,3 +26,6 @@ P2P unchecked: Subject player follows Challenger and is disabled. P2P checked: s
 
 ## v0.5.1
 When P2P is unchecked, the disabled Subject player selector displays None. For compatibility with the existing NOT NULL database field and validation trigger, the stored subject_player_id still equals challenger_id for new non-P2P records. Journal/export retain the stored values; no database migration is required.
+
+## v0.5.2
+P2P is disabled until Challenger is selected. Clearing Challenger resets P2P and disables Subject player (None). Editing a saved P2P record restores the challenger before enabling P2P. No database migration is required.
