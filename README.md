@@ -41,3 +41,6 @@ Service Hidden rules: fault + minimum = 00.00 (read-only); fault + strike = 0–
 
 ## v0.6.3
 For all ten challenge types an inconclusive TTR decision automatically sets and locks Challenge outcome to Inconclusive. For conclusive Service Hidden, the outcome is automatically Successful when minimum visibility is nonzero or strike visibility is 100; otherwise Unsuccessful. The outcome remains blank until a valid measurement is available. This applies equally to official and P2P challenges as requested. Other conclusive challenge types retain manual Successful/Unsuccessful selection. Existing rows are unchanged until edited and saved. No SQL migration; frontend enforcement only.
+
+## v0.6.4
+Service Toss Height and Angle now automatically derive outcome for conclusive decisions: height below 16 cm or angle above 30° is Unsuccessful; otherwise Successful. Fault restricts height to 0–15.99 cm and angle to 30.01–180°. No additional Legal decision restrictions are imposed. Measurement required for conclusive decisions; optional for Inconclusive, whose outcome takes priority. Input is validated to hundredths and formatted on blur/save. Both P2P and official challenges follow the same requested calculation. No schema migration; historical data unchanged.
