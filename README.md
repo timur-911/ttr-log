@@ -23,3 +23,6 @@ Only T1 and T2 are processed. Existing slots are matched by competition, date, t
 
 ## v0.5 — P2P
 P2P unchecked: Subject player follows Challenger and is disabled. P2P checked: select an opponent from the other team; Calling official displays None and is stored as SQL NULL. Existing challenge_target values and report categories remain unchanged. No database migration is needed. P2P is restored when editing an existing review. For non-P2P historical records with differing subject/challenger, saving an edit uses the new same-player rule; untouched records remain unchanged.
+
+## v0.5.1
+When P2P is unchecked, the disabled Subject player selector displays None. For compatibility with the existing NOT NULL database field and validation trigger, the stored subject_player_id still equals challenger_id for new non-P2P records. Journal/export retain the stored values; no database migration is required.
