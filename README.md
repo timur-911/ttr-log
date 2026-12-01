@@ -38,3 +38,6 @@ The selected Service Hidden visibility measurement is required in the form, incl
 
 ## v0.6.2
 Service Hidden rules: fault + minimum = 00.00 (read-only); fault + strike = 0–99.99; legal + minimum = 0.01–100; legal + strike = 100.00 (read-only). Inconclusive retains required manual 0–100 input. Changing decision or aspect clears stale manual input; the edit form restores the saved value unless the current rule fixes it automatically. Validation is in the frontend; no migration required. Existing database rows are not rewritten.
+
+## v0.6.3
+For all ten challenge types an inconclusive TTR decision automatically sets and locks Challenge outcome to Inconclusive. For conclusive Service Hidden, the outcome is automatically Successful when minimum visibility is nonzero or strike visibility is 100; otherwise Unsuccessful. The outcome remains blank until a valid measurement is available. This applies equally to official and P2P challenges as requested. Other conclusive challenge types retain manual Successful/Unsuccessful selection. Existing rows are unchanged until edited and saved. No SQL migration; frontend enforcement only.
