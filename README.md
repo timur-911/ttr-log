@@ -47,3 +47,6 @@ Service Toss Height and Angle now automatically derive outcome for conclusive de
 
 ## v0.6.5
 Measured height and angle are required whenever their respective challenge type is selected, including Inconclusive. Inconclusive still automatically determines outcome. Inactive measurement inputs remain disabled and not required. The review decision grid aligns labels and equal-height controls at the top, with measurement hints below. Existing records are unchanged; no schema migration.
+
+## v0.6.6
+Legal Service Toss Height requires 16.00 cm or more; Legal Service Toss Angle requires 0.00–30.00°. Fault ranges and mandatory measurement for Inconclusive remain unchanged. No schema migration; existing rows are not rewritten.

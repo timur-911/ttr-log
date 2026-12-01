@@ -55,9 +55,11 @@ function syncSubject(){
 }
 function isInconclusiveDecision(d){return Boolean(d?.inconclusive)||/\binconclusive\b/i.test(d?.label||'');}
 function tossRule(challengeType,decision){
- const fault=!isInconclusiveDecision(decision)&&/\bfault\b/i.test(decision?.label||'');
- if(challengeType===3)return {id:'height',min:0,max:fault?15.99:99999.99,threshold:16};
- if(challengeType===4)return {id:'angle',min:fault?30.01:0,max:180,threshold:30};
+ const conclusive=Boolean(decision)&&!isInconclusiveDecision(decision);
+ const fault=conclusive&&/\bfault\b/i.test(decision?.label||'');
+ const legal=conclusive&&!fault&&/\blegal\b/i.test(decision?.label||'');
+ if(challengeType===3)return {id:'height',min:legal?16:0,max:fault?15.99:99999.99,threshold:16};
+ if(challengeType===4)return {id:'angle',min:fault?30.01:0,max:legal?30:180,threshold:30};
  return null;
 }
 function tossValue(raw,rule){
