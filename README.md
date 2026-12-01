@@ -32,3 +32,6 @@ P2P is disabled until Challenger is selected. Clearing Challenger resets P2P and
 
 ## v0.6 — Service Hidden visibility
 Run upgrade-v0.6.sql in Supabase before publishing. Two radio options precede Challenge outcome; default Minimum, optional measurement 0–100% with two decimal places on blur/save. Switching aspect clears the previous input. Existing minimum measurements are preserved. The selected aspect and separate numeric columns are included in journal and all exports. Old frontend remains compatible during migration.
+
+## v0.6.1
+The selected Service Hidden visibility measurement is required in the form, including when the review outcome is Inconclusive. Zero remains valid. Other challenge types do not require visibility. Existing records are unchanged; editing an older Service Hidden record requires entering a measurement. No database migration is needed for this frontend validation.
