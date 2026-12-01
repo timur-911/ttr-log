@@ -29,3 +29,6 @@ When P2P is unchecked, the disabled Subject player selector displays None. For c
 
 ## v0.5.2
 P2P is disabled until Challenger is selected. Clearing Challenger resets P2P and disables Subject player (None). Editing a saved P2P record restores the challenger before enabling P2P. No database migration is required.
+
+## v0.6 — Service Hidden visibility
+Run upgrade-v0.6.sql in Supabase before publishing. Two radio options precede Challenge outcome; default Minimum, optional measurement 0–100% with two decimal places on blur/save. Switching aspect clears the previous input. Existing minimum measurements are preserved. The selected aspect and separate numeric columns are included in journal and all exports. Old frontend remains compatible during migration.
