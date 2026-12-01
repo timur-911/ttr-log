@@ -44,3 +44,6 @@ For all ten challenge types an inconclusive TTR decision automatically sets and 
 
 ## v0.6.4
 Service Toss Height and Angle now automatically derive outcome for conclusive decisions: height below 16 cm or angle above 30° is Unsuccessful; otherwise Successful. Fault restricts height to 0–15.99 cm and angle to 30.01–180°. No additional Legal decision restrictions are imposed. Measurement required for conclusive decisions; optional for Inconclusive, whose outcome takes priority. Input is validated to hundredths and formatted on blur/save. Both P2P and official challenges follow the same requested calculation. No schema migration; historical data unchanged.
+
+## v0.6.5
+Measured height and angle are required whenever their respective challenge type is selected, including Inconclusive. Inconclusive still automatically determines outcome. Inactive measurement inputs remain disabled and not required. The review decision grid aligns labels and equal-height controls at the top, with measurement hints below. Existing records are unchanged; no schema migration.
