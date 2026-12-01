@@ -35,3 +35,6 @@ Run upgrade-v0.6.sql in Supabase before publishing. Two radio options precede Ch
 
 ## v0.6.1
 The selected Service Hidden visibility measurement is required in the form, including when the review outcome is Inconclusive. Zero remains valid. Other challenge types do not require visibility. Existing records are unchanged; editing an older Service Hidden record requires entering a measurement. No database migration is needed for this frontend validation.
+
+## v0.6.2
+Service Hidden rules: fault + minimum = 00.00 (read-only); fault + strike = 0–99.99; legal + minimum = 0.01–100; legal + strike = 100.00 (read-only). Inconclusive retains required manual 0–100 input. Changing decision or aspect clears stale manual input; the edit form restores the saved value unless the current rule fixes it automatically. Validation is in the frontend; no migration required. Existing database rows are not rewritten.
