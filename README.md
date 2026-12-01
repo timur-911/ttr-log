@@ -50,3 +50,6 @@ Measured height and angle are required whenever their respective challenge type 
 
 ## v0.6.6
 Legal Service Toss Height requires 16.00 cm or more; Legal Service Toss Angle requires 0.00–30.00°. Fault ranges and mandatory measurement for Inconclusive remain unchanged. No schema migration; existing rows are not rewritten.
+
+## v0.6.7
+Journal displays Added (UTC+8) as the first column, based on the original server created_at timestamp, formatted in Chengdu local time (Asia/Shanghai) with date and seconds. Editing does not change the original creation time. Existing newest-first sorting and raw export timestamps are unchanged. No migration.
