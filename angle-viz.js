@@ -7,9 +7,25 @@ function normalize(rows){return rows.filter(d=>d.angle!==null&&d.angle!==undefin
 function filterRows(rows,official,range,target){return rows.filter(d=>(!official||d.official===official)&&(!target||d.target===target)&&(!range||(range==='legal'?d.angle<=30:d.angle>30)));}
 const color=d=>d.angle<=30?'#80e2cc':'#ff9797';
 const delta=a=>(a-30>0?'+':'')+(a-30).toFixed(2)+'°';
-let source=[],selected=null;
+let liveRows=[],importedRows=[],selected=null,importName='',importError='';
+const reportRows=normalize(window.angleReportSnapshot||[]);
+function parseReportRows(rows){
+ const header=rows.findIndex(r=>/service\s+toss\s+angle/i.test(r[1]||'')&&/umpire/i.test(r[2]||'')&&/decision/i.test(r[3]||''));
+ if(header<0)throw Error('Expected the Report tab: angle in B, umpire in C, decision in D, P2P angle in F.');
+ const parse=v=>{const s=String(v??'').trim().replace(/\s*°\s*$/,'').replace(',','.');return /^\d+(?:\.\d+)?$/.test(s)&&Number(s)>=0&&Number(s)<=180?Number(s):null;};
+ const out=[];let invalid=0;
+ for(let i=header+1;i<rows.length;i++){const r=rows[i];if(!/^\d+$/.test(String(r[0]||'').trim()))continue;
+ for(const [col,target] of [[1,'official'],[5,'opponent']]){const raw=String(r[col]??'').trim();if(!raw)continue;const angle=parse(raw);if(angle===null){invalid++;continue;}out.push({id:'import-'+target+'-'+(i+1),angle,target,official:target==='official'?String(r[2]||'').trim():'',category:target==='official'?String(r[3]||'').trim():'',decision:target==='official'?String(r[3]||'').trim():'',source:'Imported Report row '+(i+1)});}
+ }
+ if(invalid)throw Error(invalid+' invalid angle value(s); check Report columns B and F.');
+ if(!out.length)throw Error('No measured angles found in Report.');
+ return normalize(out);
+}
+function currentSource(){const mode=$('angleSource').value;return mode==='live'?liveRows:mode==='upload'?importedRows:reportRows;}
 function draw(){
  const host=$('anglePlot'),list=$('angleList'),detail=$('angleDetail');if(!host)return;
+ const mode=$('angleSource').value,source=currentSource();
+ $('angleSourceNote').textContent=(mode==='live'?'Live TTR Log; Statistics table filter applies.':mode==='snapshot'?'Google Sheets Report snapshot · '+source.length+' measurements. Table and date unknown; Statistics table filter does not apply.':'Imported Report '+(importName||'(no file loaded)')+' · '+source.length+' measurements. Table and date unknown; Statistics table filter does not apply.')+(importError?' Import error: '+importError:'');
  const target=$('angleTarget').value,officialEl=$('angleOfficial'),old=officialEl.value;
  const names=[...new Set(source.filter(d=>(!target||d.target===target)&&d.official).map(d=>d.official))].sort((a,b)=>a.localeCompare(b));
  if([...officialEl.options].map(o=>o.value).join('|')!==['',...names].join('|')){officialEl.replaceChildren(new Option('All officials',''),...names.map(n=>new Option(n,n)));officialEl.value=names.includes(old)?old:'';}
@@ -36,7 +52,7 @@ function draw(){
  const used=[];const plotted=data.map(d=>{let lane=0;while(used.some(p=>p.lane===lane&&Math.abs(p.angle-d.angle)<1.35))lane++;used.push({lane,angle:d.angle});return {...d,r:R-9-(lane%18)*12};});
  const layer=svg.append('g'),buttons=new Map(),groups=new Map();
  function show(d,lock=false){if(lock)selected=d?.id||null;groups.forEach((g,id)=>{const active=d?.id===id;g.select('.ray-visible').attr('stroke-width',active?3.7:1.35).attr('opacity',active?1:.43);g.select('.ray-dot').attr('r',active?5:2.9).attr('opacity',active?1:.8);if(active)g.raise();});buttons.forEach((b,id)=>{b.classList.toggle('selected',id===d?.id);b.setAttribute('aria-pressed',String(id===selected));});
- detail.textContent=d?((d.target==='opponent'?'P2P challenge':d.official+(d.caller?' · '+d.caller:''))+'\nMeasured: '+d.angle.toFixed(2)+'°  |  Δ from 30°: '+delta(d.angle)+'  |  '+(d.angle<=30?'Within limit':'Above limit')+'\n'+[d.day,d.table?'Table '+d.table:'',d.match,d.category||d.decision].filter(Boolean).join(' · ')):'Select a ray or an observation.';}
+ detail.textContent=d?((d.target==='opponent'?'P2P challenge':d.official+(d.caller?' · '+d.caller:''))+'\nMeasured: '+d.angle.toFixed(2)+'°  |  Δ from 30°: '+delta(d.angle)+'  |  '+(d.angle<=30?'Within limit':'Above limit')+'\n'+[d.day,d.table?'Table '+d.table:'',d.match,d.category||d.decision,d.source].filter(Boolean).join(' · ')):'Select a ray or an observation.';}
  const restore=()=>show(plotted.find(d=>d.id===selected)||null);
  plotted.forEach(d=>{
  const p=point(d.angle,d.r,x,y),g=layer.append('g').attr('class','angle-ray').attr('tabindex',0).attr('role','button').attr('aria-label',(d.official||'P2P')+' '+d.angle.toFixed(2)+' degrees').style('cursor','pointer');groups.set(d.id,g);
@@ -50,6 +66,9 @@ function draw(){
  if(!plotted.length){list.textContent='No conclusive measured angles for the selected filters.';selected=null;}else if(!plotted.some(d=>d.id===selected))selected=null;
  restore();
 }
-window.renderAngleViz=rows=>{source=normalize(rows);draw();};
+window.renderAngleViz=rows=>{liveRows=normalize(rows);draw();};
+$('angleSource').addEventListener('change',()=>{selected=null;$('angleOfficial').value='';$('angleTarget').value=$('angleSource').value==='live'?'official':'';draw();});
+$('angleFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5*1024*1024)throw Error('CSV exceeds 5 MB.');if(!window.d3)throw Error('D3 library unavailable.');const text=(await file.text()).replace(/^\uFEFF/,'');let rows=window.d3.csvParseRows(text);if(!rows.some(r=>/service\s+toss\s+angle/i.test(r[1]||'')))rows=window.d3.dsvFormat(';').parseRows(text);const parsed=parseReportRows(rows);importedRows=parsed;importName=file.name;importError='';$('angleSource').value='upload';$('angleOfficial').value='';$('angleTarget').value='';selected=null;}catch(err){importError=err.message||String(err);}finally{e.target.value='';draw();}});
+if($('angleSource').value!=='live')$('angleTarget').value='';
 ['angleOfficial','angleRange','angleTarget'].forEach(id=>$(id)?.addEventListener('change',()=>{selected=null;draw();}));
 })();
