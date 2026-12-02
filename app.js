@@ -150,7 +150,8 @@ function journalAddedTime(createdAt){
  if(!createdAt)return '';
  const date=new Date(createdAt);
  if(!Number.isFinite(date.getTime()))return '';
- return new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(date);
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(date).map(p=>[p.type,p.value]));
+ return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
 }
 function journalDates(matches,reviews){
  return [...new Set([...matches.map(m=>m.match_date),...reviews.map(r=>matchBy(r.match_id)?.match_date)].filter(Boolean))].sort();

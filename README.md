@@ -59,3 +59,6 @@ Journal Added (UTC+8) displays only HH:mm:ss; the separate match Date column rem
 
 ## v0.6.9
 Shared journal adds a Date filter populated from competition match dates (All dates by default). It combines with Table and Search and preserves the selected date during refresh/realtime updates. It filters by match_date, not the timestamp of entry. Statistics and exports continue to use the full review dataset. No database migration.
+
+## v0.6.11
+Journal Added (UTC+8) again displays the actual creation date and time, in YYYY-MM-DD HH:mm:ss format and Chengdu timezone, from created_at. The separate match Date column and filtering by match date remain unchanged. No database migration.
