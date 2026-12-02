@@ -1,0 +1,55 @@
+'use strict';
+(function(){
+const $=id=>document.getElementById(id);
+const radians=a=>a*Math.PI/180;
+function point(a,r,x=96,y=350){return [x+r*Math.sin(radians(a)),y-r*Math.cos(radians(a))];}
+function normalize(rows){return rows.filter(d=>d.angle!==null&&d.angle!==undefined&&d.angle!==''&&Number.isFinite(Number(d.angle))&&Number(d.angle)>=0&&Number(d.angle)<=180&&d.outcome!=='inconclusive'&&!/inconclusive/i.test(d.decision||'')).map(d=>({...d,angle:Number(d.angle),official:d.target==='opponent'?'':d.official||'Unknown calling official'}));}
+function filterRows(rows,official,range,target){return rows.filter(d=>(!official||d.official===official)&&(!target||d.target===target)&&(!range||(range==='legal'?d.angle<=30:d.angle>30)));}
+const color=d=>d.angle<=30?'#80e2cc':'#ff9797';
+const delta=a=>(a-30>0?'+':'')+(a-30).toFixed(2)+'°';
+let source=[],selected=null;
+function draw(){
+ const host=$('anglePlot'),list=$('angleList'),detail=$('angleDetail');if(!host)return;
+ const target=$('angleTarget').value,officialEl=$('angleOfficial'),old=officialEl.value;
+ const names=[...new Set(source.filter(d=>(!target||d.target===target)&&d.official).map(d=>d.official))].sort((a,b)=>a.localeCompare(b));
+ if([...officialEl.options].map(o=>o.value).join('|')!==['',...names].join('|')){officialEl.replaceChildren(new Option('All officials',''),...names.map(n=>new Option(n,n)));officialEl.value=names.includes(old)?old:'';}
+ officialEl.disabled=target==='opponent';
+ const data=filterRows(source,officialEl.value,$('angleRange').value,target).sort((a,b)=>a.angle-b.angle||String(a.created).localeCompare(String(b.created))||a.id.localeCompare(b.id));
+ $('angleCount').textContent=data.length+' measured angles · '+data.filter(d=>d.angle<=30).length+' within limit · '+data.filter(d=>d.angle>30).length+' above limit';
+ host.replaceChildren();list.replaceChildren();detail.textContent='Select a ray or an observation.';
+ if(!window.d3){host.textContent='D3 library unavailable. Reload with an internet connection.';return;}
+ const d3=window.d3,W=480,H=720,x=96,y=350,R=288;
+ const svg=d3.select(host).append('svg').attr('viewBox','0 0 '+W+' '+H).attr('role','group').attr('aria-label','Measured service toss angles from vertical; legal limit 30 degrees');
+ const arc=d3.arc().innerRadius(0).outerRadius(R).startAngle(0).endAngle(radians(30));
+ svg.append('path').attr('d',arc()).attr('transform','translate('+x+','+y+')').attr('fill','#80e2cc').attr('opacity',.085);
+ [90,180,288].forEach(r=>{const p=d3.path();p.arc(x,y,r,-Math.PI/2,Math.PI/2);svg.append('path').attr('d',p.toString()).attr('class','angle-grid').attr('stroke-dasharray','3 5');});
+ for(let a=0;a<=180;a+=15){const p1=point(a,R-5,x,y),p2=point(a,R+5,x,y),p3=point(a,R+19,x,y);
+ svg.append('line').attr('x1',p1[0]).attr('y1',p1[1]).attr('x2',p2[0]).attr('y2',p2[1]).attr('stroke','#8294a8');
+ svg.append('text').attr('x',p3[0]).attr('y',p3[1]+4).attr('text-anchor',a===0||a===180?'middle':'start').attr('class','angle-label').text(a+'°');}
+ const line=(a,r,stroke,width,dash)=>{const p=point(a,r,x,y);return svg.append('line').attr('x1',x).attr('y1',y).attr('x2',p[0]).attr('y2',p[1]).attr('stroke',stroke).attr('stroke-width',width).attr('stroke-dasharray',dash||null);};
+ line(0,R,'#dce5ee',2);line(30,R,'#e9c46a',2,'7 5');
+ svg.append('text').attr('x',x-8).attr('y',32).attr('text-anchor','end').attr('class','angle-label').text('Vertical');
+ svg.append('text').attr('x',250).attr('y',69).attr('fill','#e9c46a').attr('font-size',12).text('Legal limit');
+ svg.append('circle').attr('cx',x).attr('cy',y).attr('r',4).attr('fill','#eef3f8');
+ svg.append('text').attr('x',x-9).attr('y',y+4).attr('text-anchor','end').attr('class','angle-label').text('Origin');
+ // Distinct radial endpoints for close or identical angles, without altering angle.
+ const used=[];const plotted=data.map(d=>{let lane=0;while(used.some(p=>p.lane===lane&&Math.abs(p.angle-d.angle)<1.35))lane++;used.push({lane,angle:d.angle});return {...d,r:R-9-(lane%18)*12};});
+ const layer=svg.append('g'),buttons=new Map(),groups=new Map();
+ function show(d,lock=false){if(lock)selected=d?.id||null;groups.forEach((g,id)=>{const active=d?.id===id;g.select('.ray-visible').attr('stroke-width',active?3.7:1.35).attr('opacity',active?1:.43);g.select('.ray-dot').attr('r',active?5:2.9).attr('opacity',active?1:.8);if(active)g.raise();});buttons.forEach((b,id)=>{b.classList.toggle('selected',id===d?.id);b.setAttribute('aria-pressed',String(id===selected));});
+ detail.textContent=d?((d.target==='opponent'?'P2P challenge':d.official+(d.caller?' · '+d.caller:''))+'\nMeasured: '+d.angle.toFixed(2)+'°  |  Δ from 30°: '+delta(d.angle)+'  |  '+(d.angle<=30?'Within limit':'Above limit')+'\n'+[d.day,d.table?'Table '+d.table:'',d.match,d.category||d.decision].filter(Boolean).join(' · ')):'Select a ray or an observation.';}
+ const restore=()=>show(plotted.find(d=>d.id===selected)||null);
+ plotted.forEach(d=>{
+ const p=point(d.angle,d.r,x,y),g=layer.append('g').attr('class','angle-ray').attr('tabindex',0).attr('role','button').attr('aria-label',(d.official||'P2P')+' '+d.angle.toFixed(2)+' degrees').style('cursor','pointer');groups.set(d.id,g);
+ g.append('line').attr('class','ray-visible').attr('x1',x).attr('y1',y).attr('x2',p[0]).attr('y2',p[1]).attr('stroke',color(d)).attr('stroke-width',1.35).attr('opacity',.43);
+ g.append('line').attr('x1',x).attr('y1',y).attr('x2',p[0]).attr('y2',p[1]).attr('stroke','transparent').attr('stroke-width',9);
+ g.append('circle').attr('class','ray-dot').attr('cx',p[0]).attr('cy',p[1]).attr('r',2.9).attr('fill',color(d));
+ g.append('title').text((d.official||'P2P')+' · '+d.angle.toFixed(2)+'° · Δ '+delta(d.angle));
+ g.on('pointerenter focus',()=>show(d)).on('pointerleave blur',restore).on('click',()=>show(d,true)).on('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(d,true);}if(e.key==='Escape'){show(null,true);}});
+ const b=document.createElement('button');b.type='button';const n=document.createElement('span'),v=document.createElement('strong');n.textContent=d.official||'P2P challenge';v.textContent=d.angle.toFixed(2)+'°';v.style.color=color(d);b.append(n,v);const sub=document.createElement('small');sub.textContent=[delta(d.angle),d.day,d.table?'T'+d.table:''].filter(Boolean).join(' · ');b.append(sub);b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>show(d,true));b.addEventListener('pointerenter',()=>show(d));b.addEventListener('pointerleave',restore);b.addEventListener('focus',()=>show(d));b.addEventListener('blur',restore);buttons.set(d.id,b);list.append(b);
+ });
+ if(!plotted.length){list.textContent='No conclusive measured angles for the selected filters.';selected=null;}else if(!plotted.some(d=>d.id===selected))selected=null;
+ restore();
+}
+window.renderAngleViz=rows=>{source=normalize(rows);draw();};
+['angleOfficial','angleRange','angleTarget'].forEach(id=>$(id)?.addEventListener('change',()=>{selected=null;draw();}));
+})();

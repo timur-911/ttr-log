@@ -62,3 +62,6 @@ Shared journal adds a Date filter populated from competition match dates (All da
 
 ## v0.6.11
 Journal Added (UTC+8) again displays the actual creation date and time, in YYYY-MM-DD HH:mm:ss format and Chengdu timezone, from created_at. The separate match Date column and filtering by match date remain unchanged. No database migration.
+
+## v0.7.0
+Statistics includes a D3.js true-angle ray plot for Service Toss Angle, based on live measured_angle records from Supabase. Vertical 0°, dashed 30° limit, clockwise angle magnitudes (direction not collected), legal/above-limit colors, calling-official, target and angle filters, keyboard/pointer selection, linked observations list. Unknown callers stay unknown; P2P records are separate by default; inconclusive and missing measurements excluded. Existing table filter applies. No DB migration; D3 pinned to 7.9.0 CDN.

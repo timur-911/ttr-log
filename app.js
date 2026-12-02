@@ -144,6 +144,7 @@ function renderStatistics(){
   document.querySelectorAll('[data-stats]').forEach(b=>{const active=Number(b.dataset.stats)===statisticsTable;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
   $('metrics').innerHTML=[['Total',list.length],...['successful','unsuccessful','inconclusive'].map(x=>[x,list.filter(r=>r.outcome===x).length])].map(([k,n])=>`<div class="metric"><strong>${n}</strong>${k}</div>`).join('');
   const rows=summary(list);$('summaries').innerHTML=htmlTable(rows,Object.keys(rows[0]||{}).map(k=>[k,k]));
+  if(window.renderAngleViz)window.renderAngleViz(list.filter(r=>Number(r.challenge_type_id)===4).map(r=>({id:String(r.id),angle:r.measured_angle,official:r.calling_official==='U'?name(officials,r.umpire_id):r.calling_official==='AU'?name(officials,r.assistant_umpire_id):'',caller:r.calling_official,target:r.challenge_target,outcome:r.outcome,decision:decisionLabel(r.decision_id),category:r.report_category,day:matchBy(r.match_id)?.match_date||'',table:matchBy(r.match_id)?.table_number||'',match:[matchBy(r.match_id)?.team_a,matchBy(r.match_id)?.team_b].filter(Boolean).join(' – '),created:r.created_at})));
 }
 document.querySelectorAll('[data-stats]').forEach(b=>b.addEventListener('click',()=>{statisticsTable=Number(b.dataset.stats);renderStatistics();}));
 function journalAddedTime(createdAt){
