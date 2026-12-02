@@ -71,3 +71,6 @@ Angle visualization supports independent live TTR Log, bundled Google Sheets Rep
 
 ## v0.7.2
 Statistics angle visualization has a manual Refresh Google Sheets data button. It fetches the original link-shared Report tab via Google's CSV export endpoint, bypasses browser cache, validates the Report layout, replaces the in-memory Google Sheets dataset on success, and reports count and Chengdu time of the last successful refresh. On failure it retains the previous dataset and CSV import remains available. No sharing settings or database records are modified. Direct browser access depends on Google export availability and CORS; no API key or secret is embedded.
+
+## v0.7.3
+Angle ray tooltip and interactive observation detail show the measured angle without delta; the observation list retains delta. U/AU calls are the default target for all sources; P2P and all challenges remain selectable. Refreshing the current Google Sheets source preserves the selected target.

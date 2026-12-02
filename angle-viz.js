@@ -52,14 +52,14 @@ function draw(){
  const used=[];const plotted=data.map(d=>{let lane=0;while(used.some(p=>p.lane===lane&&Math.abs(p.angle-d.angle)<1.35))lane++;used.push({lane,angle:d.angle});return {...d,r:R-9-(lane%18)*12};});
  const layer=svg.append('g'),buttons=new Map(),groups=new Map();
  function show(d,lock=false){if(lock)selected=d?.id||null;groups.forEach((g,id)=>{const active=d?.id===id;g.select('.ray-visible').attr('stroke-width',active?3.7:1.35).attr('opacity',active?1:.43);g.select('.ray-dot').attr('r',active?5:2.9).attr('opacity',active?1:.8);if(active)g.raise();});buttons.forEach((b,id)=>{b.classList.toggle('selected',id===d?.id);b.setAttribute('aria-pressed',String(id===selected));});
- detail.textContent=d?((d.target==='opponent'?'P2P challenge':d.official+(d.caller?' · '+d.caller:''))+'\nMeasured: '+d.angle.toFixed(2)+'°  |  Δ from 30°: '+delta(d.angle)+'  |  '+(d.angle<=30?'Within limit':'Above limit')+'\n'+[d.day,d.table?'Table '+d.table:'',d.match,d.category||d.decision,d.source].filter(Boolean).join(' · ')):'Select a ray or an observation.';}
+ detail.textContent=d?((d.target==='opponent'?'P2P challenge':d.official+(d.caller?' · '+d.caller:''))+'\nMeasured: '+d.angle.toFixed(2)+'°  |  '+(d.angle<=30?'Within limit':'Above limit')+'\n'+[d.day,d.table?'Table '+d.table:'',d.match,d.category||d.decision,d.source].filter(Boolean).join(' · ')):'Select a ray or an observation.';}
  const restore=()=>show(plotted.find(d=>d.id===selected)||null);
  plotted.forEach(d=>{
  const p=point(d.angle,d.r,x,y),g=layer.append('g').attr('class','angle-ray').attr('tabindex',0).attr('role','button').attr('aria-label',(d.official||'P2P')+' '+d.angle.toFixed(2)+' degrees').style('cursor','pointer');groups.set(d.id,g);
  g.append('line').attr('class','ray-visible').attr('x1',x).attr('y1',y).attr('x2',p[0]).attr('y2',p[1]).attr('stroke',color(d)).attr('stroke-width',1.35).attr('opacity',.43);
  g.append('line').attr('x1',x).attr('y1',y).attr('x2',p[0]).attr('y2',p[1]).attr('stroke','transparent').attr('stroke-width',9);
  g.append('circle').attr('class','ray-dot').attr('cx',p[0]).attr('cy',p[1]).attr('r',2.9).attr('fill',color(d));
- g.append('title').text((d.official||'P2P')+' · '+d.angle.toFixed(2)+'° · Δ '+delta(d.angle));
+ g.append('title').text((d.official||'P2P')+' · '+d.angle.toFixed(2)+'°');
  g.on('pointerenter focus',()=>show(d)).on('pointerleave blur',restore).on('click',()=>show(d,true)).on('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(d,true);}if(e.key==='Escape'){show(null,true);}});
  const b=document.createElement('button');b.type='button';const n=document.createElement('span'),v=document.createElement('strong');n.textContent=d.official||'P2P challenge';v.textContent=d.angle.toFixed(2)+'°';v.style.color=color(d);b.append(n,v);const sub=document.createElement('small');sub.textContent=[delta(d.angle),d.day,d.table?'T'+d.table:''].filter(Boolean).join(' · ');b.append(sub);b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>show(d,true));b.addEventListener('pointerenter',()=>show(d));b.addEventListener('pointerleave',restore);b.addEventListener('focus',()=>show(d));b.addEventListener('blur',restore);buttons.set(d.id,b);list.append(b);
  });
@@ -87,15 +87,15 @@ async function refreshReport(){
  if(/^\s*</.test(csv)||/text\/html/i.test(response.headers.get('content-type')||''))throw Error('Google returned a sign-in page or HTML instead of CSV.');
  const next=parseReportCSV(csv,true).map(d=>({...d,id:d.id.replace(/^import-/,'sheet-'),source:d.source.replace('Imported Report','Google Sheets · Report')}));
  reportRows=next;reportUpdated=new Date();importError='';selected=null;
- if($('angleSource').value!=='snapshot'){$('angleSource').value='snapshot';$('angleOfficial').value='';$('angleTarget').value='';}
+ if($('angleSource').value!=='snapshot'){$('angleSource').value='snapshot';$('angleOfficial').value='';$('angleTarget').value='official';}
  draw();status.textContent='Updated · '+next.length+' measurements.';
  }catch(err){status.textContent='Refresh failed. Previous data retained. '+(err.name==='AbortError'?'Request timed out.':err.message||String(err))+' Use CSV import if needed.';}
  finally{clearTimeout(timeout);reportBusy=false;button.disabled=false;button.textContent='Refresh Google Sheets data';}
 }
 $('angleRefresh').addEventListener('click',refreshReport);
 window.renderAngleViz=rows=>{liveRows=normalize(rows);draw();};
-$('angleSource').addEventListener('change',()=>{selected=null;$('angleOfficial').value='';$('angleTarget').value=$('angleSource').value==='live'?'official':'';draw();});
-$('angleFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5*1024*1024)throw Error('CSV exceeds 5 MB.');if(!window.d3)throw Error('D3 library unavailable.');const text=(await file.text()).replace(/^\uFEFF/,'');let rows=window.d3.csvParseRows(text);if(!rows.some(r=>/service\s+toss\s+angle/i.test(r[1]||'')))rows=window.d3.dsvFormat(';').parseRows(text);const parsed=parseReportRows(rows);importedRows=parsed;importName=file.name;importError='';$('angleSource').value='upload';$('angleOfficial').value='';$('angleTarget').value='';selected=null;}catch(err){importError=err.message||String(err);}finally{e.target.value='';draw();}});
-if($('angleSource').value!=='live')$('angleTarget').value='';
+$('angleSource').addEventListener('change',()=>{selected=null;$('angleOfficial').value='';$('angleTarget').value='official';draw();});
+$('angleFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5*1024*1024)throw Error('CSV exceeds 5 MB.');if(!window.d3)throw Error('D3 library unavailable.');const text=(await file.text()).replace(/^\uFEFF/,'');let rows=window.d3.csvParseRows(text);if(!rows.some(r=>/service\s+toss\s+angle/i.test(r[1]||'')))rows=window.d3.dsvFormat(';').parseRows(text);const parsed=parseReportRows(rows);importedRows=parsed;importName=file.name;importError='';$('angleSource').value='upload';$('angleOfficial').value='';$('angleTarget').value='official';selected=null;}catch(err){importError=err.message||String(err);}finally{e.target.value='';draw();}});
+$('angleTarget').value='official';
 ['angleOfficial','angleRange','angleTarget'].forEach(id=>$(id)?.addEventListener('change',()=>{selected=null;draw();}));
 })();
