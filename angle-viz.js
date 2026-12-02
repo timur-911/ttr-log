@@ -8,8 +8,8 @@ function filterRows(rows,official,range,target){return rows.filter(d=>(!official
 const color=d=>d.angle<=30?'#80e2cc':'#ff9797';
 const delta=a=>(a-30>0?'+':'')+(a-30).toFixed(2)+'°';
 let liveRows=[],importedRows=[],selected=null,importName='',importError='';
-const reportRows=normalize(window.angleReportSnapshot||[]);
-function parseReportRows(rows){
+let reportRows=normalize(window.angleReportSnapshot||[]),reportUpdated=null,reportBusy=false;
+function parseReportRows(rows,allowEmpty=false){
  const header=rows.findIndex(r=>/service\s+toss\s+angle/i.test(r[1]||'')&&/umpire/i.test(r[2]||'')&&/decision/i.test(r[3]||''));
  if(header<0)throw Error('Expected the Report tab: angle in B, umpire in C, decision in D, P2P angle in F.');
  const parse=v=>{const s=String(v??'').trim().replace(/\s*°\s*$/,'').replace(',','.');return /^\d+(?:\.\d+)?$/.test(s)&&Number(s)>=0&&Number(s)<=180?Number(s):null;};
@@ -18,14 +18,14 @@ function parseReportRows(rows){
  for(const [col,target] of [[1,'official'],[5,'opponent']]){const raw=String(r[col]??'').trim();if(!raw)continue;const angle=parse(raw);if(angle===null){invalid++;continue;}out.push({id:'import-'+target+'-'+(i+1),angle,target,official:target==='official'?String(r[2]||'').trim():'',category:target==='official'?String(r[3]||'').trim():'',decision:target==='official'?String(r[3]||'').trim():'',source:'Imported Report row '+(i+1)});}
  }
  if(invalid)throw Error(invalid+' invalid angle value(s); check Report columns B and F.');
- if(!out.length)throw Error('No measured angles found in Report.');
+ if(!out.length&&!allowEmpty)throw Error('No measured angles found in Report.');
  return normalize(out);
 }
 function currentSource(){const mode=$('angleSource').value;return mode==='live'?liveRows:mode==='upload'?importedRows:reportRows;}
 function draw(){
  const host=$('anglePlot'),list=$('angleList'),detail=$('angleDetail');if(!host)return;
  const mode=$('angleSource').value,source=currentSource();
- $('angleSourceNote').textContent=(mode==='live'?'Live TTR Log; Statistics table filter applies.':mode==='snapshot'?'Google Sheets Report snapshot · '+source.length+' measurements. Table and date unknown; Statistics table filter does not apply.':'Imported Report '+(importName||'(no file loaded)')+' · '+source.length+' measurements. Table and date unknown; Statistics table filter does not apply.')+(importError?' Import error: '+importError:'');
+ $('angleSourceNote').textContent=(mode==='live'?'Live TTR Log; Statistics table filter applies.':mode==='snapshot'?'Google Sheets Report · '+source.length+' measurements · '+(reportUpdated?'Last successful refresh: '+reportUpdated.toLocaleString('en-GB',{timeZone:'Asia/Shanghai'})+' (UTC+8)':'Bundled snapshot; click Refresh Google Sheets data.')+'. Table and date unknown; Statistics table filter does not apply.':'Imported Report '+(importName||'(no file loaded)')+' · '+source.length+' measurements. Table and date unknown; Statistics table filter does not apply.')+(importError?' Import error: '+importError:'');
  const target=$('angleTarget').value,officialEl=$('angleOfficial'),old=officialEl.value;
  const names=[...new Set(source.filter(d=>(!target||d.target===target)&&d.official).map(d=>d.official))].sort((a,b)=>a.localeCompare(b));
  if([...officialEl.options].map(o=>o.value).join('|')!==['',...names].join('|')){officialEl.replaceChildren(new Option('All officials',''),...names.map(n=>new Option(n,n)));officialEl.value=names.includes(old)?old:'';}
@@ -66,6 +66,33 @@ function draw(){
  if(!plotted.length){list.textContent='No conclusive measured angles for the selected filters.';selected=null;}else if(!plotted.some(d=>d.id===selected))selected=null;
  restore();
 }
+function parseReportCSV(text,allowEmpty=false){
+ if(!window.d3)throw Error('D3 library unavailable.');
+ text=text.replace(/^\uFEFF/,'');
+ let rows=window.d3.csvParseRows(text);
+ if(!rows.some(r=>/service\s+toss\s+angle/i.test(r[1]||'')))rows=window.d3.dsvFormat(';').parseRows(text);
+ return parseReportRows(rows,allowEmpty);
+}
+async function refreshReport(){
+ if(reportBusy)return;
+ const button=$('angleRefresh'),status=$('angleRefreshStatus');
+ reportBusy=true;button.disabled=true;button.textContent='Refreshing…';status.textContent='Reading Report…';
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+ try{
+ const url=new URL('https://docs.google.com/spreadsheets/d/1piThnXxOYQbfd_Zm-Fev4A_vbNj0-4DgURQrNcbGGKc/export');
+ url.searchParams.set('format','csv');url.searchParams.set('gid','804251037');url.searchParams.set('_',String(Date.now()));
+ const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:controller.signal});
+ if(!response.ok)throw Error('Google Sheets returned HTTP '+response.status);
+ const csv=await response.text();
+ if(/^\s*</.test(csv)||/text\/html/i.test(response.headers.get('content-type')||''))throw Error('Google returned a sign-in page or HTML instead of CSV.');
+ const next=parseReportCSV(csv,true).map(d=>({...d,id:d.id.replace(/^import-/,'sheet-'),source:d.source.replace('Imported Report','Google Sheets · Report')}));
+ reportRows=next;reportUpdated=new Date();importError='';selected=null;
+ if($('angleSource').value!=='snapshot'){$('angleSource').value='snapshot';$('angleOfficial').value='';$('angleTarget').value='';}
+ draw();status.textContent='Updated · '+next.length+' measurements.';
+ }catch(err){status.textContent='Refresh failed. Previous data retained. '+(err.name==='AbortError'?'Request timed out.':err.message||String(err))+' Use CSV import if needed.';}
+ finally{clearTimeout(timeout);reportBusy=false;button.disabled=false;button.textContent='Refresh Google Sheets data';}
+}
+$('angleRefresh').addEventListener('click',refreshReport);
 window.renderAngleViz=rows=>{liveRows=normalize(rows);draw();};
 $('angleSource').addEventListener('change',()=>{selected=null;$('angleOfficial').value='';$('angleTarget').value=$('angleSource').value==='live'?'official':'';draw();});
 $('angleFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5*1024*1024)throw Error('CSV exceeds 5 MB.');if(!window.d3)throw Error('D3 library unavailable.');const text=(await file.text()).replace(/^\uFEFF/,'');let rows=window.d3.csvParseRows(text);if(!rows.some(r=>/service\s+toss\s+angle/i.test(r[1]||'')))rows=window.d3.dsvFormat(';').parseRows(text);const parsed=parseReportRows(rows);importedRows=parsed;importName=file.name;importError='';$('angleSource').value='upload';$('angleOfficial').value='';$('angleTarget').value='';selected=null;}catch(err){importError=err.message||String(err);}finally{e.target.value='';draw();}});

@@ -68,3 +68,6 @@ Statistics includes a D3.js true-angle ray plot for Service Toss Angle, based on
 
 ## v0.7.1
 Angle visualization supports independent live TTR Log, bundled Google Sheets Report snapshot, and local CSV import sources. Report imports use B/C/D (official angle/name/decision), F (P2P angle) and numeric A observation numbers; no table or match date attribution is inferred. Snapshot/upload ignore Statistics table filter. Sources are never merged to avoid duplicate counts. Upload is read-only, browser-session only; export Report tab as CSV and select file. The snapshot contains 34 official and 2 P2P measurements from the supplied Report, not the separately listed player measurements (potential overlaps). No database migration.
+
+## v0.7.2
+Statistics angle visualization has a manual Refresh Google Sheets data button. It fetches the original link-shared Report tab via Google's CSV export endpoint, bypasses browser cache, validates the Report layout, replaces the in-memory Google Sheets dataset on success, and reports count and Chengdu time of the last successful refresh. On failure it retains the previous dataset and CSV import remains available. No sharing settings or database records are modified. Direct browser access depends on Google export availability and CORS; no API key or secret is embedded.
