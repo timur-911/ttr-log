@@ -7,7 +7,9 @@ function normalize(rows){return rows.filter(d=>d.angle!==null&&d.angle!==undefin
 function filterRows(rows,official,range,target){return rows.filter(d=>(!official||d.official===official)&&(!target||d.target===target)&&(!range||(range==='legal'?d.angle<=30:d.angle>30)));}
 const color=d=>d.angle<=30?'#80e2cc':'#ff9797';
 const delta=a=>(a-30>0?'+':'')+(a-30).toFixed(2)+'°';
-let liveRows=[],importedRows=[],selected=null,importName='',importError='';
+function angleCounts(rows){const green=rows.filter(d=>d.angle<=30).length;return {total:rows.length,green,red:rows.length-green};}
+function rayStyle(row,highlight,activeId){const active=row.id===activeId,match=highlight!==null&&row.official===highlight,dim=highlight!==null&&!match;return {width:active?3.7:match?2.6:1.35,opacity:active?1:match?1:dim?.10:.43,dot:active?5:match?4:2.9,dotOpacity:active||match?1:dim?.18:.8,dim,raise:active||match};}
+let liveRows=[],importedRows=[],selected=null,highlightOfficial=null,importName='',importError='';
 let reportRows=normalize(window.angleReportSnapshot||[]),reportUpdated=null,reportBusy=false;
 function parseReportRows(rows,allowEmpty=false){
  const header=rows.findIndex(r=>/service\s+toss\s+angle/i.test(r[1]||'')&&/umpire/i.test(r[2]||'')&&/decision/i.test(r[3]||''));
@@ -31,7 +33,12 @@ function draw(){
  if([...officialEl.options].map(o=>o.value).join('|')!==['',...names].join('|')){officialEl.replaceChildren(new Option('All officials',''),...names.map(n=>new Option(n,n)));officialEl.value=names.includes(old)?old:'';}
  officialEl.disabled=target==='opponent';
  const data=filterRows(source,officialEl.value,$('angleRange').value,target).sort((a,b)=>a.angle-b.angle||String(a.created).localeCompare(String(b.created))||a.id.localeCompare(b.id));
- $('angleCount').textContent=data.length+' measured angles · '+data.filter(d=>d.angle<=30).length+' within limit · '+data.filter(d=>d.angle>30).length+' above limit';
+ const counts=angleCounts(data);
+ $('angleTotal').textContent=counts.total;$('angleLegalCount').textContent=counts.green;$('angleFaultCount').textContent=counts.red;
+ const nameList=$('angleOfficialButtons'),highlightSummary=$('angleHighlightSummary');
+ const buckets=new Map();for(const d of data){if(!buckets.has(d.official))buckets.set(d.official,[]);buckets.get(d.official).push(d);}
+ if(highlightOfficial!==null&&!buckets.has(highlightOfficial))highlightOfficial=null;
+ nameList.replaceChildren();
  host.replaceChildren();list.replaceChildren();detail.textContent='Select a ray or an observation.';
  if(!window.d3){host.textContent='D3 library unavailable. Reload with an internet connection.';return;}
  const d3=window.d3,W=480,H=720,x=96,y=350,R=288;
@@ -50,8 +57,26 @@ function draw(){
  svg.append('text').attr('x',x-9).attr('y',y+4).attr('text-anchor','end').attr('class','angle-label').text('Origin');
  // Distinct radial endpoints for close or identical angles, without altering angle.
  const used=[];const plotted=data.map(d=>{let lane=0;while(used.some(p=>p.lane===lane&&Math.abs(p.angle-d.angle)<1.35))lane++;used.push({lane,angle:d.angle});return {...d,r:R-9-(lane%18)*12};});
- const layer=svg.append('g'),buttons=new Map(),groups=new Map();
- function show(d,lock=false){if(lock)selected=d?.id||null;groups.forEach((g,id)=>{const active=d?.id===id;g.select('.ray-visible').attr('stroke-width',active?3.7:1.35).attr('opacity',active?1:.43);g.select('.ray-dot').attr('r',active?5:2.9).attr('opacity',active?1:.8);if(active)g.raise();});buttons.forEach((b,id)=>{b.classList.toggle('selected',id===d?.id);b.setAttribute('aria-pressed',String(id===selected));});
+ const layer=svg.append('g'),buttons=new Map(),groups=new Map(),nameButtons=new Map(),byId=new Map(plotted.map(d=>[d.id,d]));
+ function updateHighlightSummary(){
+  nameButtons.forEach((b,key)=>b.setAttribute('aria-pressed',String(key===highlightOfficial)));
+  highlightSummary.replaceChildren();
+  if(highlightOfficial===null){highlightSummary.textContent='All rays visible · '+counts.total+' measurements';return;}
+  const c=angleCounts(buckets.get(highlightOfficial)||[]);highlightSummary.append(document.createTextNode((highlightOfficial||'P2P challenges')+' · '+c.total+' rays · '));
+  const green=document.createElement('strong'),red=document.createElement('strong');green.className='angle-green';green.textContent=c.green+' green';red.className='angle-red';red.textContent=c.red+' red';highlightSummary.append(green,document.createTextNode(' / '),red);
+ }
+ function makeNameButton(key,label,rows){
+  const b=document.createElement('button');b.type='button';const name=document.createElement('span');name.textContent=label;
+  const nums=document.createElement('span');nums.className='angle-mini';const c=angleCounts(rows);
+  for(const [value,cls,word] of [[c.green,'angle-green','green'],[c.red,'angle-red','red']]){const n=document.createElement('strong');n.className=cls;n.textContent=value;n.title=word+' rays';nums.append(n);}
+  b.append(name,nums);b.setAttribute('aria-label',label+': '+c.green+' green, '+c.red+' red');
+  b.addEventListener('click',()=>{highlightOfficial=highlightOfficial===key?null:key;selected=null;restore();updateHighlightSummary();});
+  nameButtons.set(key,b);nameList.append(b);
+ }
+ makeNameButton(null,'All officials / reset',data);
+ [...buckets.keys()].sort((a,b)=>a.localeCompare(b)).forEach(key=>makeNameButton(key,key||'P2P challenges',buckets.get(key)));
+ updateHighlightSummary();
+ function show(d,lock=false){if(lock)selected=d?.id||null;groups.forEach((g,id)=>{const st=rayStyle(byId.get(id),highlightOfficial,d?.id);g.select('.ray-visible').attr('stroke-width',st.width).attr('opacity',st.opacity);g.select('.ray-dot').attr('r',st.dot).attr('opacity',st.dotOpacity);if(st.raise)g.raise();});if(d&&groups.has(d.id))groups.get(d.id).raise();buttons.forEach((b,id)=>{b.classList.toggle('selected',id===d?.id);b.classList.toggle('dimmed',rayStyle(byId.get(id),highlightOfficial,d?.id).dim&&id!==d?.id);b.setAttribute('aria-pressed',String(id===selected));});
  detail.textContent=d?((d.target==='opponent'?'P2P challenge':d.official+(d.caller?' · '+d.caller:''))+'\nMeasured: '+d.angle.toFixed(2)+'°  |  '+(d.angle<=30?'Within limit':'Above limit')+'\n'+[d.day,d.table?'Table '+d.table:'',d.match,d.category||d.decision,d.source].filter(Boolean).join(' · ')):'Select a ray or an observation.';}
  const restore=()=>show(plotted.find(d=>d.id===selected)||null);
  plotted.forEach(d=>{
@@ -87,7 +112,7 @@ async function refreshReport(automatic=false){
  if(/^\s*</.test(csv)||/text\/html/i.test(response.headers.get('content-type')||''))throw Error('Google returned a sign-in page or HTML instead of CSV.');
  const next=parseReportCSV(csv,true).map(d=>({...d,id:d.id.replace(/^import-/,'sheet-'),source:d.source.replace('Imported Report','Google Sheets · Report')}));
  reportRows=next;reportUpdated=new Date();importError='';selected=null;
- if(!automatic){$('angleSource').value='snapshot';$('angleOfficial').value='';$('angleTarget').value='';$('angleRange').value='';}
+ if(!automatic){highlightOfficial=null;$('angleSource').value='snapshot';$('angleOfficial').value='';$('angleTarget').value='';$('angleRange').value='';}
  draw();status.textContent='Updated · '+next.length+' measurements ('+next.filter(d=>d.target==='official').length+' U/AU, '+next.filter(d=>d.target==='opponent').length+' P2P).';
  }catch(err){status.textContent='Refresh failed. Previous data retained. '+(err.name==='AbortError'?'Request timed out.':err.message||String(err))+' Use CSV import if needed.';}
  finally{clearTimeout(timeout);reportBusy=false;button.disabled=false;button.textContent='Refresh Google Sheets data';}
@@ -95,8 +120,8 @@ async function refreshReport(automatic=false){
 $('angleRefresh').addEventListener('click',()=>refreshReport(false));
 window.refreshAngleReportOnOpen=()=>{if($('angleSource').value==='snapshot')refreshReport(true);};
 window.renderAngleViz=rows=>{liveRows=normalize(rows);draw();};
-$('angleSource').addEventListener('change',()=>{selected=null;$('angleOfficial').value='';$('angleRange').value='';$('angleTarget').value=$('angleSource').value==='live'?'official':'';draw();if($('angleSource').value==='snapshot')refreshReport(true);});
-$('angleFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5*1024*1024)throw Error('CSV exceeds 5 MB.');if(!window.d3)throw Error('D3 library unavailable.');const text=(await file.text()).replace(/^\uFEFF/,'');let rows=window.d3.csvParseRows(text);if(!rows.some(r=>/service\s+toss\s+angle/i.test(r[1]||'')))rows=window.d3.dsvFormat(';').parseRows(text);const parsed=parseReportRows(rows);importedRows=parsed;importName=file.name;importError='';$('angleSource').value='upload';$('angleOfficial').value='';$('angleTarget').value='';$('angleRange').value='';selected=null;}catch(err){importError=err.message||String(err);}finally{e.target.value='';draw();}});
+$('angleSource').addEventListener('change',()=>{selected=null;highlightOfficial=null;$('angleOfficial').value='';$('angleRange').value='';$('angleTarget').value=$('angleSource').value==='live'?'official':'';draw();if($('angleSource').value==='snapshot')refreshReport(true);});
+$('angleFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5*1024*1024)throw Error('CSV exceeds 5 MB.');if(!window.d3)throw Error('D3 library unavailable.');const text=(await file.text()).replace(/^\uFEFF/,'');let rows=window.d3.csvParseRows(text);if(!rows.some(r=>/service\s+toss\s+angle/i.test(r[1]||'')))rows=window.d3.dsvFormat(';').parseRows(text);const parsed=parseReportRows(rows);importedRows=parsed;highlightOfficial=null;importName=file.name;importError='';$('angleSource').value='upload';$('angleOfficial').value='';$('angleTarget').value='';$('angleRange').value='';selected=null;}catch(err){importError=err.message||String(err);}finally{e.target.value='';draw();}});
 $('angleTarget').value=$('angleSource').value==='live'?'official':'';
-['angleOfficial','angleRange','angleTarget'].forEach(id=>$(id)?.addEventListener('change',()=>{selected=null;draw();}));
+['angleOfficial','angleRange','angleTarget'].forEach(id=>$(id)?.addEventListener('change',()=>{selected=null;highlightOfficial=null;draw();}));
 })();

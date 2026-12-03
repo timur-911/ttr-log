@@ -80,3 +80,6 @@ Manual Google Sheets refresh and Report CSV import now reset the angle filters t
 
 ## v0.7.5
 Updated bundled Report snapshot (2026-12-03, 47 U/AU + 3 P2P). All challenges is the default for Google Sheets; opening Statistics and selecting Report triggers a fresh request. Automatic refresh preserves filters and source; manual refresh resets filters. The saved copy is explicitly marked if no successful live request has occurred. Previous data survives network errors.
+
+## v0.7.6
+The geometric angle chart has a right-side calling-official highlight list: selecting a name emphasizes all matching rays and dims others without removing them. Click again or All officials / reset to clear. P2P is a separate highlight group. Total, green (≤30°), and red (>30°) counters describe the current filtered dataset; each name button and the selected group summary show green/red counts. Hovering individual rays retains the group highlight. No database changes.
