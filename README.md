@@ -77,3 +77,6 @@ Angle ray tooltip and interactive observation detail show the measured angle wit
 
 ## v0.7.4
 Manual Google Sheets refresh and Report CSV import now reset the angle filters to All challenges, All officials and All angles, making both Report B (U/AU) and F (P2P) measurements visible immediately. Refresh status reports the separate U/AU and P2P counts. Initial page default and explicit source changes still select U/AU; users can filter either target independently.
+
+## v0.7.5
+Updated bundled Report snapshot (2026-12-03, 47 U/AU + 3 P2P). All challenges is the default for Google Sheets; opening Statistics and selecting Report triggers a fresh request. Automatic refresh preserves filters and source; manual refresh resets filters. The saved copy is explicitly marked if no successful live request has occurred. Previous data survives network errors.
