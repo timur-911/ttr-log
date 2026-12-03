@@ -61,15 +61,15 @@ function draw(){
  function updateHighlightSummary(){
   nameButtons.forEach((b,key)=>b.setAttribute('aria-pressed',String(key===highlightOfficial)));
   highlightSummary.replaceChildren();
-  if(highlightOfficial===null){highlightSummary.textContent='All rays visible · '+counts.total+' measurements';return;}
-  const c=angleCounts(buckets.get(highlightOfficial)||[]);highlightSummary.append(document.createTextNode((highlightOfficial||'P2P challenges')+' · '+c.total+' rays · '));
-  const green=document.createElement('strong'),red=document.createElement('strong');green.className='angle-green';green.textContent=c.green+' green';red.className='angle-red';red.textContent=c.red+' red';highlightSummary.append(green,document.createTextNode(' / '),red);
+  if(highlightOfficial===null){highlightSummary.textContent='All rays visible · '+counts.total+' challenges';return;}
+  const c=angleCounts(buckets.get(highlightOfficial)||[]);highlightSummary.append(document.createTextNode((highlightOfficial||'P2P challenges')+' · '+c.total+' challenges · '));
+  const green=document.createElement('strong'),red=document.createElement('strong');green.className='angle-green';green.textContent=c.green+' Legal';red.className='angle-red';red.textContent=c.red+' Fault';highlightSummary.append(green,document.createTextNode(' / '),red);
  }
  function makeNameButton(key,label,rows){
   const b=document.createElement('button');b.type='button';const name=document.createElement('span');name.textContent=label;
   const nums=document.createElement('span');nums.className='angle-mini';const c=angleCounts(rows);
-  for(const [value,cls,word] of [[c.green,'angle-green','green'],[c.red,'angle-red','red']]){const n=document.createElement('strong');n.className=cls;n.textContent=value;n.title=word+' rays';nums.append(n);}
-  b.append(name,nums);b.setAttribute('aria-label',label+': '+c.green+' green, '+c.red+' red');
+  for(const [value,cls,word] of [[c.green,'angle-green','Legal'],[c.red,'angle-red','Fault']]){const n=document.createElement('strong');n.className=cls;n.textContent=value;n.title=word;nums.append(n);}
+  b.append(name,nums);b.setAttribute('aria-label',label+': '+c.green+' Legal, '+c.red+' Fault');
   b.addEventListener('click',()=>{highlightOfficial=highlightOfficial===key?null:key;selected=null;restore();updateHighlightSummary();});
   nameButtons.set(key,b);nameList.append(b);
  }
