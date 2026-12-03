@@ -74,3 +74,6 @@ Statistics angle visualization has a manual Refresh Google Sheets data button. I
 
 ## v0.7.3
 Angle ray tooltip and interactive observation detail show the measured angle without delta; the observation list retains delta. U/AU calls are the default target for all sources; P2P and all challenges remain selectable. Refreshing the current Google Sheets source preserves the selected target.
+
+## v0.7.4
+Manual Google Sheets refresh and Report CSV import now reset the angle filters to All challenges, All officials and All angles, making both Report B (U/AU) and F (P2P) measurements visible immediately. Refresh status reports the separate U/AU and P2P counts. Initial page default and explicit source changes still select U/AU; users can filter either target independently.
