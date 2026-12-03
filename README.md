@@ -86,3 +86,6 @@ The geometric angle chart has a right-side calling-official highlight list: sele
 
 ## v0.7.7
 Angle chart counters use Total challenges / Legal / Fault; selected-official summaries and accessible button labels use the same terminology. Counting logic and colors unchanged.
+
+## v0.7.8
+Removed the separate official highlight buttons. Existing individual observation buttons retain hover/focus inspection of a single ray; clicking any observation toggles highlighting all observations of that official (or the P2P group). Other rays stay dimmed. The selected group summary and overall Total challenges / Legal / Fault counters are retained. Clicking another observation of the same official clears the group; selecting a different official switches the group. Direct ray click remains individual inspection.

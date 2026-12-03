@@ -35,10 +35,9 @@ function draw(){
  const data=filterRows(source,officialEl.value,$('angleRange').value,target).sort((a,b)=>a.angle-b.angle||String(a.created).localeCompare(String(b.created))||a.id.localeCompare(b.id));
  const counts=angleCounts(data);
  $('angleTotal').textContent=counts.total;$('angleLegalCount').textContent=counts.green;$('angleFaultCount').textContent=counts.red;
- const nameList=$('angleOfficialButtons'),highlightSummary=$('angleHighlightSummary');
+ const highlightSummary=$('angleHighlightSummary');
  const buckets=new Map();for(const d of data){if(!buckets.has(d.official))buckets.set(d.official,[]);buckets.get(d.official).push(d);}
  if(highlightOfficial!==null&&!buckets.has(highlightOfficial))highlightOfficial=null;
- nameList.replaceChildren();
  host.replaceChildren();list.replaceChildren();detail.textContent='Select a ray or an observation.';
  if(!window.d3){host.textContent='D3 library unavailable. Reload with an internet connection.';return;}
  const d3=window.d3,W=480,H=720,x=96,y=350,R=288;
@@ -57,26 +56,15 @@ function draw(){
  svg.append('text').attr('x',x-9).attr('y',y+4).attr('text-anchor','end').attr('class','angle-label').text('Origin');
  // Distinct radial endpoints for close or identical angles, without altering angle.
  const used=[];const plotted=data.map(d=>{let lane=0;while(used.some(p=>p.lane===lane&&Math.abs(p.angle-d.angle)<1.35))lane++;used.push({lane,angle:d.angle});return {...d,r:R-9-(lane%18)*12};});
- const layer=svg.append('g'),buttons=new Map(),groups=new Map(),nameButtons=new Map(),byId=new Map(plotted.map(d=>[d.id,d]));
+ const layer=svg.append('g'),buttons=new Map(),groups=new Map(),byId=new Map(plotted.map(d=>[d.id,d]));
  function updateHighlightSummary(){
-  nameButtons.forEach((b,key)=>b.setAttribute('aria-pressed',String(key===highlightOfficial)));
   highlightSummary.replaceChildren();
   if(highlightOfficial===null){highlightSummary.textContent='All rays visible · '+counts.total+' challenges';return;}
   const c=angleCounts(buckets.get(highlightOfficial)||[]);highlightSummary.append(document.createTextNode((highlightOfficial||'P2P challenges')+' · '+c.total+' challenges · '));
   const green=document.createElement('strong'),red=document.createElement('strong');green.className='angle-green';green.textContent=c.green+' Legal';red.className='angle-red';red.textContent=c.red+' Fault';highlightSummary.append(green,document.createTextNode(' / '),red);
  }
- function makeNameButton(key,label,rows){
-  const b=document.createElement('button');b.type='button';const name=document.createElement('span');name.textContent=label;
-  const nums=document.createElement('span');nums.className='angle-mini';const c=angleCounts(rows);
-  for(const [value,cls,word] of [[c.green,'angle-green','Legal'],[c.red,'angle-red','Fault']]){const n=document.createElement('strong');n.className=cls;n.textContent=value;n.title=word;nums.append(n);}
-  b.append(name,nums);b.setAttribute('aria-label',label+': '+c.green+' Legal, '+c.red+' Fault');
-  b.addEventListener('click',()=>{highlightOfficial=highlightOfficial===key?null:key;selected=null;restore();updateHighlightSummary();});
-  nameButtons.set(key,b);nameList.append(b);
- }
- makeNameButton(null,'All officials / reset',data);
- [...buckets.keys()].sort((a,b)=>a.localeCompare(b)).forEach(key=>makeNameButton(key,key||'P2P challenges',buckets.get(key)));
  updateHighlightSummary();
- function show(d,lock=false){if(lock)selected=d?.id||null;groups.forEach((g,id)=>{const st=rayStyle(byId.get(id),highlightOfficial,d?.id);g.select('.ray-visible').attr('stroke-width',st.width).attr('opacity',st.opacity);g.select('.ray-dot').attr('r',st.dot).attr('opacity',st.dotOpacity);if(st.raise)g.raise();});if(d&&groups.has(d.id))groups.get(d.id).raise();buttons.forEach((b,id)=>{b.classList.toggle('selected',id===d?.id);b.classList.toggle('dimmed',rayStyle(byId.get(id),highlightOfficial,d?.id).dim&&id!==d?.id);b.setAttribute('aria-pressed',String(id===selected));});
+ function show(d,lock=false){if(lock)selected=d?.id||null;groups.forEach((g,id)=>{const st=rayStyle(byId.get(id),highlightOfficial,d?.id);g.select('.ray-visible').attr('stroke-width',st.width).attr('opacity',st.opacity);g.select('.ray-dot').attr('r',st.dot).attr('opacity',st.dotOpacity);if(st.raise)g.raise();});if(d&&groups.has(d.id))groups.get(d.id).raise();buttons.forEach((b,id)=>{const row=byId.get(id),group=highlightOfficial!==null&&row.official===highlightOfficial;b.classList.toggle('selected',id===d?.id);b.classList.toggle('group-selected',group);b.classList.toggle('dimmed',rayStyle(row,highlightOfficial,d?.id).dim&&id!==d?.id);b.setAttribute('aria-pressed',String(group));});
  detail.textContent=d?((d.target==='opponent'?'P2P challenge':d.official+(d.caller?' · '+d.caller:''))+'\nMeasured: '+d.angle.toFixed(2)+'°  |  '+(d.angle<=30?'Within limit':'Above limit')+'\n'+[d.day,d.table?'Table '+d.table:'',d.match,d.category||d.decision,d.source].filter(Boolean).join(' · ')):'Select a ray or an observation.';}
  const restore=()=>show(plotted.find(d=>d.id===selected)||null);
  plotted.forEach(d=>{
@@ -86,7 +74,7 @@ function draw(){
  g.append('circle').attr('class','ray-dot').attr('cx',p[0]).attr('cy',p[1]).attr('r',2.9).attr('fill',color(d));
  g.append('title').text((d.official||'P2P')+' · '+d.angle.toFixed(2)+'°');
  g.on('pointerenter focus',()=>show(d)).on('pointerleave blur',restore).on('click',()=>show(d,true)).on('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(d,true);}if(e.key==='Escape'){show(null,true);}});
- const b=document.createElement('button');b.type='button';const n=document.createElement('span'),v=document.createElement('strong');n.textContent=d.official||'P2P challenge';v.textContent=d.angle.toFixed(2)+'°';v.style.color=color(d);b.append(n,v);const sub=document.createElement('small');sub.textContent=[delta(d.angle),d.day,d.table?'T'+d.table:''].filter(Boolean).join(' · ');b.append(sub);b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>show(d,true));b.addEventListener('pointerenter',()=>show(d));b.addEventListener('pointerleave',restore);b.addEventListener('focus',()=>show(d));b.addEventListener('blur',restore);buttons.set(d.id,b);list.append(b);
+ const b=document.createElement('button');b.type='button';const n=document.createElement('span'),v=document.createElement('strong');n.textContent=d.official||'P2P challenge';v.textContent=d.angle.toFixed(2)+'°';v.style.color=color(d);b.append(n,v);const sub=document.createElement('small');sub.textContent=[delta(d.angle),d.day,d.table?'T'+d.table:''].filter(Boolean).join(' · ');b.append(sub);b.setAttribute('aria-pressed','false');b.title='Click to highlight all angles of '+(d.official||'P2P challenges');b.addEventListener('click',()=>{highlightOfficial=highlightOfficial===d.official?null:d.official;selected=null;show(d);updateHighlightSummary();});b.addEventListener('pointerenter',()=>show(d));b.addEventListener('pointerleave',restore);b.addEventListener('focus',()=>show(d));b.addEventListener('blur',restore);buttons.set(d.id,b);list.append(b);
  });
  if(!plotted.length){list.textContent='No conclusive measured angles for the selected filters.';selected=null;}else if(!plotted.some(d=>d.id===selected))selected=null;
  restore();
