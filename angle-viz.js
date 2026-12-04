@@ -46,7 +46,7 @@ function drawBars(host,rows,metric,mu,band=''){
  const panel=document.createElement('div');panel.className='angle-bars';host.append(panel);
  const title=document.createElement('div');title.className='angle-bar-title';title.textContent=metric==='adjusted'?'Adjusted Mean Fault angle by calling official':metric==='mean'?'Mean Fault angle by calling official':metric==='fault'?'Fault challenges by calling official':'Total challenges by calling official';panel.append(title);
  const note=document.createElement('p');note.className='angle-bar-note';note.textContent=metric==='adjusted'?'Shrinkage estimate: (n × raw mean + 5 × overall Fault mean) / (n + 5). Observed min–max range; blue vertical tick = adjusted mean, which may lie outside the observed range. Minimum 3 Fault observations for adjusted mean and range; sorted descending, insufficient samples last.':metric==='mean'?'Measured Fault angle range (min–max); white vertical tick = official mean, gold dashed reference = pooled mean. Minimum 2 Fault observations for mean. Sorted descending; insufficient samples last.':metric==='fault'?'Measured angles >30° only. Sorted by count.':'Measured U/AU challenges; green = Legal, red = Fault. Sorted by total.';panel.append(note);
- const scope=document.createElement('p');scope.className='angle-bar-note';scope.textContent='P2P and unidentified officials excluded. Subject to Calling official and Challenge target filters.'+(band?' Only Fault observations in the selected angle band are included.':' All measured angles in the selected source are included.')+' The geometric Angle range filter does not apply.';panel.append(scope);
+ const scope=document.createElement('p');scope.className='angle-bar-note';scope.textContent='P2P and unidentified officials excluded. Subject to Calling official and Challenge target filters.'+(band?' Only Fault observations in the selected angle band are included.':' All measured angles in the selected source are included.')+' The geometric Angle range filter does not apply in comparison views.';panel.append(scope);
  if(metric==='mean'){const baseline=document.createElement('p');baseline.className='angle-bar-note';baseline.textContent='Overall Fault mean: '+(mu===null?'—':mu.toFixed(2)+'°')+' · All corresponding named U/AU Fault observations, weighted equally, including single observations. Gold dashed reference = overall mean.';panel.append(baseline);}
  if(metric==='adjusted'){const baseline=document.createElement('p');baseline.className='angle-bar-note';baseline.textContent='Overall Fault mean: '+(mu===null?'—':mu.toFixed(2)+'°')+' · k = '+FAULT_SHRINKAGE_K+' · Reference includes all named U/AU Fault observations in the selected source, table scope and Fault angle band, including n = 1; independent of Calling official filter. Blue dashed reference = overall mean; gold = 30° limit. This is not an umpire performance score.';panel.append(baseline);}
  if(!stats.length){panel.append(document.createTextNode('No named calling officials in the selected data.'));return;}
@@ -87,12 +87,12 @@ function draw(){
  if([...officialEl.options].map(o=>o.value).join('|')!==['',...names].join('|')){officialEl.replaceChildren(new Option('All officials',''),...names.map(n=>new Option(n,n)));officialEl.value=names.includes(old)?old:'';}
  officialEl.disabled=target==='opponent';
  const barView=$('angleView').value==='bars',metric=$('angleBarMetric').value;
- const bandEnabled=barView&&metric!=='total';$('angleFaultBandWrap').hidden=!bandEnabled;
- const band=bandEnabled?$('angleFaultBand').value:'';
+ const band=$('angleFaultBand').value;
+ $('angleFaultBandWrap').hidden=false;
  $('angleIncludeP2P').checked=target!=='official';$('angleP2PWrap').hidden=barView;
- $('angleBarMetricWrap').hidden=!barView;$('angleRange').disabled=barView;$('angleRayLegend').hidden=barView;$('angleLayout').classList.toggle('bar-view',barView);
+ $('angleBarMetricWrap').hidden=!barView;$('angleRange').disabled=barView||!!band;$('angleRayLegend').hidden=barView;$('angleLayout').classList.toggle('bar-view',barView);
  const scopeRows=faultBandRows(filterRows(source,officialEl.value,'',target),band);
- const data=faultBandRows(filterRows(source,officialEl.value,barView?'':$('angleRange').value,target),band).sort((a,b)=>a.angle-b.angle||String(a.created).localeCompare(String(b.created))||a.id.localeCompare(b.id));
+ const data=faultBandRows(filterRows(source,officialEl.value,barView||band?'':$('angleRange').value,target),band).sort((a,b)=>a.angle-b.angle||String(a.created).localeCompare(String(b.created))||a.id.localeCompare(b.id));
  const counts=angleCounts(barView?data.filter(d=>d.target==='official'&&d.official&&d.official!=='Unknown calling official'):data);
  $('angleTotal').textContent=counts.total;$('angleLegalCount').textContent=counts.green;$('angleFaultCount').textContent=counts.red;$('angleFaultMean').textContent=counts.meanFault===null?'—':counts.meanFault.toFixed(2)+'°';
  const highlightSummary=$('angleHighlightSummary');

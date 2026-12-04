@@ -116,3 +116,6 @@ Added Fault angle range select above the horizontal comparison (Fault challenges
 
 ## v0.7.16
 Mean Fault angle range plot now uses a continuous gold dashed pooled-mean line across the chart, with a numeric label above the axis. It replaces the per-row blue reference markers and does not draw a 30° threshold line. Baseline remains the observation-weighted mean of all matching named U/AU Fault measurements, including single observations, respecting active filters. Adjusted plot unchanged.
+
+## v0.7.17
+Fault angle range selector is always visible, including default geometric and Total challenges views. Selecting a specific band filters all views and KPI counts to its Fault observations, and temporarily disables the geometric Legal/Fault range selector to avoid conflicting filters. All Fault angles restores the original view scope (including Legal observations where applicable). Existing mean reference and P2P logic retained.
