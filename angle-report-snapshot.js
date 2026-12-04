@@ -1,4 +1,4 @@
-// Snapshot from Report!A3:F100, 2026-12-03. Table and date not recorded.
+// Snapshot from Report!A3:F100, 2026-12-04. Table and date not recorded.
 window.angleReportSnapshot=[
   {
     "id": "sheet-official-2",
@@ -29,7 +29,7 @@ window.angleReportSnapshot=[
   },
   {
     "id": "sheet-opponent-3",
-    "angle": 31.77,
+    "angle": 35.17,
     "target": "opponent",
     "official": "",
     "category": "",
@@ -47,7 +47,7 @@ window.angleReportSnapshot=[
   },
   {
     "id": "sheet-opponent-4",
-    "angle": 31.08,
+    "angle": 31.77,
     "target": "opponent",
     "official": "",
     "category": "",
@@ -61,6 +61,15 @@ window.angleReportSnapshot=[
     "official": "STEFF Mircea-Vasile",
     "category": "Wrong call",
     "decision": "Wrong call",
+    "source": "Google Sheets · Report row 7"
+  },
+  {
+    "id": "sheet-opponent-5",
+    "angle": 31.08,
+    "target": "opponent",
+    "official": "",
+    "category": "",
+    "decision": "",
     "source": "Google Sheets · Report row 7"
   },
   {
@@ -449,5 +458,68 @@ window.angleReportSnapshot=[
     "category": "Correct call",
     "decision": "Correct call",
     "source": "Google Sheets · Report row 50"
+  },
+  {
+    "id": "sheet-official-49",
+    "angle": 37.01,
+    "target": "official",
+    "official": "PARMENTELAT Tamara",
+    "category": "Correct call",
+    "decision": "Correct call",
+    "source": "Google Sheets · Report row 51"
+  },
+  {
+    "id": "sheet-official-50",
+    "angle": 38.57,
+    "target": "official",
+    "official": "ZHU Ling",
+    "category": "Correct call",
+    "decision": "Correct call",
+    "source": "Google Sheets · Report row 52"
+  },
+  {
+    "id": "sheet-official-51",
+    "angle": 27.03,
+    "target": "official",
+    "official": "PARMENTELAT Tamara",
+    "category": "Wrong call",
+    "decision": "Wrong call",
+    "source": "Google Sheets · Report row 53"
+  },
+  {
+    "id": "sheet-official-52",
+    "angle": 35.72,
+    "target": "official",
+    "official": "ZHU Ling",
+    "category": "Correct call",
+    "decision": "Correct call",
+    "source": "Google Sheets · Report row 54"
+  },
+  {
+    "id": "sheet-official-53",
+    "angle": 28.51,
+    "target": "official",
+    "official": "MUGWANYA Ronald",
+    "category": "Wrong call",
+    "decision": "Wrong call",
+    "source": "Google Sheets · Report row 55"
+  },
+  {
+    "id": "sheet-official-54",
+    "angle": 35.39,
+    "target": "official",
+    "official": "GEIGER Christoph",
+    "category": "Correct call",
+    "decision": "Correct call",
+    "source": "Google Sheets · Report row 56"
+  },
+  {
+    "id": "sheet-official-55",
+    "angle": 33.01,
+    "target": "official",
+    "official": "GEIGER Christoph",
+    "category": "Correct call",
+    "decision": "Correct call",
+    "source": "Google Sheets · Report row 57"
   }
 ];

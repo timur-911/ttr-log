@@ -92,3 +92,6 @@ Removed the separate official highlight buttons. Existing individual observation
 
 ## Schedule importer v0.5
 Derive match-table column widths from PDF Table 1 and Table 2 header positions. The Day 6 three-table layout has a 154.6 pt pitch versus 122.2 pt in the four-table layout. Keep the first table's known template origin, reject missing or implausible headers, and retain preview and existing-record safeguards. Re-import the official PDF as admin to apply the changes to Supabase.
+
+## v0.7.9
+Service Toss Angle: selecting a named calling official (observation click or Calling official filter) displays the arithmetic mean of that official's measured Fault angles (>30°), with a blue dashed reference ray and sample size. Mean requires at least 2 Fault observations; otherwise show a dash and focusable information tooltip. The mean uses all Fault observations within the current source/official/target scope, independent of the geometric angle-range filter. Horizontal bar view offers descending Total challenges (stacked Legal/Fault), Fault challenges, or Mean Fault angle; insufficient means are shown last with a dash and tooltip. P2P and unidentified officials are excluded from official comparisons. Bar view ignores/disables the geometric angle range filter. Existing ray interaction retained.

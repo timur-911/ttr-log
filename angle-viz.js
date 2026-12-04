@@ -8,6 +8,11 @@ function filterRows(rows,official,range,target){return rows.filter(d=>(!official
 const color=d=>d.angle<=30?'#80e2cc':'#ff9797';
 const delta=a=>(a-30>0?'+':'')+(a-30).toFixed(2)+'°';
 function angleCounts(rows){const green=rows.filter(d=>d.angle<=30).length;return {total:rows.length,green,red:rows.length-green};}
+function faultStats(rows){const faults=rows.filter(d=>d.angle>30);return {n:faults.length,mean:faults.length>=2?faults.reduce((sum,d)=>sum+d.angle,0)/faults.length:null};}
+function insufficientFaults(n){return 'Insufficient number of serves: '+n+' service angle fault'+(n===1?'':'s')+' called';}
+function officialStats(rows,metric){const buckets=new Map();for(const d of rows){if(d.target!=='official'||!d.official||d.official==='Unknown calling official')continue;if(!buckets.has(d.official))buckets.set(d.official,[]);buckets.get(d.official).push(d);}
+ return [...buckets].map(([name,values])=>{const c=angleCounts(values),f=faultStats(values);return {name,total:c.total,legal:c.green,fault:c.red,mean:f.mean,n:f.n};}).sort((a,b)=>{const av=a[metric],bv=b[metric];return (av===null)-(bv===null)||(bv??0)-(av??0)||a.name.localeCompare(b.name);});}
+function infoIcon(n){const wrap=document.createElement('span');wrap.className='angle-info';wrap.tabIndex=0;wrap.textContent='i';wrap.setAttribute('aria-label',insufficientFaults(n));const tip=document.createElement('span');tip.className='angle-tip';tip.setAttribute('role','tooltip');tip.textContent=insufficientFaults(n);wrap.append(tip);return wrap;}
 function rayStyle(row,highlight,activeId){const active=row.id===activeId,match=highlight!==null&&row.official===highlight,dim=highlight!==null&&!match;return {width:active?3.7:match?2.6:1.35,opacity:active?1:match?1:dim?.10:.43,dot:active?5:match?4:2.9,dotOpacity:active||match?1:dim?.18:.8,dim,raise:active||match};}
 let liveRows=[],importedRows=[],selected=null,highlightOfficial=null,importName='',importError='';
 let reportRows=normalize(window.angleReportSnapshot||[]),reportUpdated=null,reportBusy=false;
@@ -24,21 +29,41 @@ function parseReportRows(rows,allowEmpty=false){
  return normalize(out);
 }
 function currentSource(){const mode=$('angleSource').value;return mode==='live'?liveRows:mode==='upload'?importedRows:reportRows;}
+function drawBars(host,rows,metric){
+ const stats=officialStats(rows,metric);
+ const panel=document.createElement('div');panel.className='angle-bars';host.append(panel);
+ const title=document.createElement('div');title.className='angle-bar-title';title.textContent=metric==='mean'?'Mean Fault angle by calling official':metric==='fault'?'Fault challenges by calling official':'Total challenges by calling official';panel.append(title);
+ const note=document.createElement('p');note.className='angle-bar-note';note.textContent=metric==='mean'?'Only measured angles >30°; minimum 2 Fault observations. Sorted descending; insufficient samples last.':metric==='fault'?'Measured angles >30° only. Sorted by count.':'Measured U/AU challenges; green = Legal, red = Fault. Sorted by total.';panel.append(note);
+ const scope=document.createElement('p');scope.className='angle-bar-note';scope.textContent='P2P and unidentified officials excluded. Includes all measured angles in the selected source, subject to Calling official and Challenge target filters. Angle range filter applies only to the geometric plot.';panel.append(scope);
+ if(!stats.length){panel.append(document.createTextNode('No named calling officials in the selected data.'));return;}
+ const maxValue=Math.max(0,...stats.map(s=>s[metric]??0)),max=metric==='mean'?Math.max(40,Math.ceil(maxValue/10)*10):Math.max(4,Math.ceil(maxValue/4)*4);
+ const axis=document.createElement('div');axis.className='angle-bar-axis';const empty=document.createElement('span'),scale=document.createElement('div'),unit=document.createElement('span');scale.className='angle-bar-axis-scale';unit.className='angle-bar-value';unit.textContent=metric==='mean'?'°':'Count';for(let i=0;i<=4;i++){const tick=document.createElement('span');tick.style.left=(i*25)+'%';tick.textContent=Number((max*i/4).toFixed(1))+(metric==='mean'?'°':'');scale.append(tick);}axis.append(empty,scale,unit);panel.append(axis);
+ for(const s of stats){const row=document.createElement('div');row.className='angle-bar-row';const name=document.createElement('div'),track=document.createElement('div'),value=document.createElement('div');name.className='angle-bar-name';name.textContent=s.name;track.className='angle-bar-track';value.className='angle-bar-value';
+ const fill=(v,c)=>{const f=document.createElement('div');f.className='angle-bar-fill';f.style.width=(v/max*100)+'%';f.style.background=c;track.append(f);};
+ if(metric==='total'){fill(s.legal,'#80e2cc');fill(s.fault,'#ff9797');value.textContent=s.total;row.title=s.name+' · '+s.total+' challenges · '+s.legal+' Legal / '+s.fault+' Fault';}
+ else if(metric==='fault'){fill(s.fault,'#ff9797');value.textContent=s.fault;value.classList.add('angle-red');row.title=s.name+' · '+s.fault+' Fault';}
+ else{const ref=document.createElement('span');ref.className='angle-reference';ref.style.left=(30/max*100)+'%';track.append(ref);if(s.mean===null){value.textContent='—';value.append(infoIcon(s.n));}else{fill(s.mean,'#ff9797');value.textContent=s.mean.toFixed(2)+'°';value.classList.add('angle-red');row.title=s.name+' · Mean Fault angle '+s.mean.toFixed(2)+'° · n = '+s.n;}}
+ row.append(name,track,value);panel.append(row);}
+}
 function draw(){
  const host=$('anglePlot'),list=$('angleList'),detail=$('angleDetail');if(!host)return;
  const mode=$('angleSource').value,source=currentSource();
- $('angleSourceNote').textContent=(mode==='live'?'Live TTR Log; Statistics table filter applies.':mode==='snapshot'?'Google Sheets Report · '+source.length+' measurements · '+(reportUpdated?'Last successful refresh: '+reportUpdated.toLocaleString('en-GB',{timeZone:'Asia/Shanghai'})+' (UTC+8)':'Saved copy from 2026-12-03; live update not confirmed. Click Refresh Google Sheets data.')+'. Table and date unknown; Statistics table filter does not apply.':'Imported Report '+(importName||'(no file loaded)')+' · '+source.length+' measurements. Table and date unknown; Statistics table filter does not apply.')+(importError?' Import error: '+importError:'');
+ $('angleSourceNote').textContent=(mode==='live'?'Live TTR Log; Statistics table filter applies.':mode==='snapshot'?'Google Sheets Report · '+source.length+' measurements · '+(reportUpdated?'Last successful refresh: '+reportUpdated.toLocaleString('en-GB',{timeZone:'Asia/Shanghai'})+' (UTC+8)':'Saved copy from 2026-12-04; live update not confirmed. Click Refresh Google Sheets data.')+'. Table and date unknown; Statistics table filter does not apply.':'Imported Report '+(importName||'(no file loaded)')+' · '+source.length+' measurements. Table and date unknown; Statistics table filter does not apply.')+(importError?' Import error: '+importError:'');
  const target=$('angleTarget').value,officialEl=$('angleOfficial'),old=officialEl.value;
  const names=[...new Set(source.filter(d=>(!target||d.target===target)&&d.official).map(d=>d.official))].sort((a,b)=>a.localeCompare(b));
  if([...officialEl.options].map(o=>o.value).join('|')!==['',...names].join('|')){officialEl.replaceChildren(new Option('All officials',''),...names.map(n=>new Option(n,n)));officialEl.value=names.includes(old)?old:'';}
  officialEl.disabled=target==='opponent';
- const data=filterRows(source,officialEl.value,$('angleRange').value,target).sort((a,b)=>a.angle-b.angle||String(a.created).localeCompare(String(b.created))||a.id.localeCompare(b.id));
- const counts=angleCounts(data);
+ const barView=$('angleView').value==='bars';
+ $('angleBarMetricWrap').hidden=!barView;$('angleRange').disabled=barView;$('angleRayLegend').hidden=barView;$('angleLayout').classList.toggle('bar-view',barView);
+ const scopeRows=filterRows(source,officialEl.value,'',target);
+ const data=filterRows(source,officialEl.value,barView?'':$('angleRange').value,target).sort((a,b)=>a.angle-b.angle||String(a.created).localeCompare(String(b.created))||a.id.localeCompare(b.id));
+ const counts=angleCounts(barView?data.filter(d=>d.target==='official'&&d.official&&d.official!=='Unknown calling official'):data);
  $('angleTotal').textContent=counts.total;$('angleLegalCount').textContent=counts.green;$('angleFaultCount').textContent=counts.red;
  const highlightSummary=$('angleHighlightSummary');
  const buckets=new Map();for(const d of data){if(!buckets.has(d.official))buckets.set(d.official,[]);buckets.get(d.official).push(d);}
  if(highlightOfficial!==null&&!buckets.has(highlightOfficial))highlightOfficial=null;
- host.replaceChildren();list.replaceChildren();detail.textContent='Select a ray or an observation.';
+ host.replaceChildren();list.replaceChildren();$('angleMeanSummary').replaceChildren();detail.textContent='Select a ray or an observation.';
+ if(barView){drawBars(host,scopeRows,$('angleBarMetric').value);return;}
  if(!window.d3){host.textContent='D3 library unavailable. Reload with an internet connection.';return;}
  const d3=window.d3,W=480,H=720,x=96,y=350,R=288;
  const svg=d3.select(host).append('svg').attr('viewBox','0 0 '+W+' '+H).attr('role','group').attr('aria-label','Measured service toss angles from vertical; legal limit 30 degrees');
@@ -57,14 +82,28 @@ function draw(){
  // Distinct radial endpoints for close or identical angles, without altering angle.
  const used=[];const plotted=data.map(d=>{let lane=0;while(used.some(p=>p.lane===lane&&Math.abs(p.angle-d.angle)<1.35))lane++;used.push({lane,angle:d.angle});return {...d,r:R-9-(lane%18)*12};});
  const layer=svg.append('g'),buttons=new Map(),groups=new Map(),byId=new Map(plotted.map(d=>[d.id,d]));
+ const meanLayer=svg.append('g').attr('aria-hidden','true').style('pointer-events','none');
+ function updateMean(){
+  const el=$('angleMeanSummary');el.replaceChildren();meanLayer.selectAll('*').remove();
+  const who=highlightOfficial!==null?highlightOfficial:officialEl.value;
+  if(!who||who==='Unknown calling official')return;
+  const stats=faultStats(scopeRows.filter(d=>d.target==='official'&&d.official===who));
+  const label=document.createElement('span');label.textContent='Mean Fault angle: ';el.append(label);
+  const val=document.createElement('strong');val.textContent=stats.mean===null?'—':stats.mean.toFixed(2)+'°';val.style.color='#89bfff';el.append(val);
+  if(stats.mean===null){el.append(infoIcon(stats.n));return;}
+  const count=document.createElement('small');count.textContent='  (n = '+stats.n+')';count.className='muted';el.append(count);
+  const p=point(stats.mean,R,x,y);meanLayer.append('line').attr('class','angle-mean-line').attr('x1',x).attr('y1',y).attr('x2',p[0]).attr('y2',p[1]);meanLayer.append('title').text('Mean Fault angle: '+stats.mean.toFixed(2)+'° (n = '+stats.n+')');
+  meanLayer.raise();
+ }
  function updateHighlightSummary(){
+  updateMean();
   highlightSummary.replaceChildren();
   if(highlightOfficial===null){highlightSummary.textContent='All rays visible · '+counts.total+' challenges';return;}
   const c=angleCounts(buckets.get(highlightOfficial)||[]);highlightSummary.append(document.createTextNode((highlightOfficial||'P2P challenges')+' · '+c.total+' challenges · '));
   const green=document.createElement('strong'),red=document.createElement('strong');green.className='angle-green';green.textContent=c.green+' Legal';red.className='angle-red';red.textContent=c.red+' Fault';highlightSummary.append(green,document.createTextNode(' / '),red);
  }
  updateHighlightSummary();
- function show(d,lock=false){if(lock)selected=d?.id||null;groups.forEach((g,id)=>{const st=rayStyle(byId.get(id),highlightOfficial,d?.id);g.select('.ray-visible').attr('stroke-width',st.width).attr('opacity',st.opacity);g.select('.ray-dot').attr('r',st.dot).attr('opacity',st.dotOpacity);if(st.raise)g.raise();});if(d&&groups.has(d.id))groups.get(d.id).raise();buttons.forEach((b,id)=>{const row=byId.get(id),group=highlightOfficial!==null&&row.official===highlightOfficial;b.classList.toggle('selected',id===d?.id);b.classList.toggle('group-selected',group);b.classList.toggle('dimmed',rayStyle(row,highlightOfficial,d?.id).dim&&id!==d?.id);b.setAttribute('aria-pressed',String(group));});
+ function show(d,lock=false){if(lock)selected=d?.id||null;groups.forEach((g,id)=>{const st=rayStyle(byId.get(id),highlightOfficial,d?.id);g.select('.ray-visible').attr('stroke-width',st.width).attr('opacity',st.opacity);g.select('.ray-dot').attr('r',st.dot).attr('opacity',st.dotOpacity);if(st.raise)g.raise();});if(d&&groups.has(d.id))groups.get(d.id).raise();meanLayer.raise();buttons.forEach((b,id)=>{const row=byId.get(id),group=highlightOfficial!==null&&row.official===highlightOfficial;b.classList.toggle('selected',id===d?.id);b.classList.toggle('group-selected',group);b.classList.toggle('dimmed',rayStyle(row,highlightOfficial,d?.id).dim&&id!==d?.id);b.setAttribute('aria-pressed',String(group));});
  detail.textContent=d?((d.target==='opponent'?'P2P challenge':d.official+(d.caller?' · '+d.caller:''))+'\nMeasured: '+d.angle.toFixed(2)+'°  |  '+(d.angle<=30?'Within limit':'Above limit')+'\n'+[d.day,d.table?'Table '+d.table:'',d.match,d.category||d.decision,d.source].filter(Boolean).join(' · ')):'Select a ray or an observation.';}
  const restore=()=>show(plotted.find(d=>d.id===selected)||null);
  plotted.forEach(d=>{
@@ -111,5 +150,6 @@ window.renderAngleViz=rows=>{liveRows=normalize(rows);draw();};
 $('angleSource').addEventListener('change',()=>{selected=null;highlightOfficial=null;$('angleOfficial').value='';$('angleRange').value='';$('angleTarget').value=$('angleSource').value==='live'?'official':'';draw();if($('angleSource').value==='snapshot')refreshReport(true);});
 $('angleFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5*1024*1024)throw Error('CSV exceeds 5 MB.');if(!window.d3)throw Error('D3 library unavailable.');const text=(await file.text()).replace(/^\uFEFF/,'');let rows=window.d3.csvParseRows(text);if(!rows.some(r=>/service\s+toss\s+angle/i.test(r[1]||'')))rows=window.d3.dsvFormat(';').parseRows(text);const parsed=parseReportRows(rows);importedRows=parsed;highlightOfficial=null;importName=file.name;importError='';$('angleSource').value='upload';$('angleOfficial').value='';$('angleTarget').value='';$('angleRange').value='';selected=null;}catch(err){importError=err.message||String(err);}finally{e.target.value='';draw();}});
 $('angleTarget').value=$('angleSource').value==='live'?'official':'';
+['angleView','angleBarMetric'].forEach(id=>$(id).addEventListener('change',()=>{selected=null;draw();}));
 ['angleOfficial','angleRange','angleTarget'].forEach(id=>$(id)?.addEventListener('change',()=>{selected=null;highlightOfficial=null;draw();}));
 })();
