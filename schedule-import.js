@@ -15,8 +15,16 @@ function parseSchedulePages(pages, officialList, teamList) {
     const times=lines(items.filter(i=>i.x<90&&i.y>170&&i.y<515)).filter(r=>/^\d{1,2}:\d{2}$/.test(r.s));
     const qualifiers=lines(items.filter(i=>i.x>=90&&i.x<143&&i.y>170&&i.y<515));
     if(!times.length)throw Error('No scheduled time rows found.');
+    // Column widths change when the daily schedule has three rather than four match tables.
+    // Derive the pitch from the actual Table 1 and Table 2 headers, not a fixed four-table grid.
+    const headers=items.filter(i=>i.y>115&&i.y<155).map(i=>({n:Number(norm(i.s).match(/^TABLE\s+([1-4])$/)?.[1]),x:i.x})).filter(i=>i.n);
+    const h1=headers.find(i=>i.n===1),h2=headers.find(i=>i.n===2);
+    if(!h1||!h2||h2.x-h1.x<80||h2.x-h1.x>220)throw Error('Could not identify match-table column widths from PDF headers.');
+    const pitch=h2.x-h1.x;
+    // The template's first table starts just after the fixed time/qualifier columns.
+    const firstLeft=143;
     for(let table=1;table<=2;table++){
-      const left=143+(table-1)*122.3,right=left+122.3;
+      const left=firstLeft+(table-1)*pitch,right=left+pitch;
       const rr=lines(items.filter(i=>i.x>=left&&i.x<right&&i.y>170&&i.y<515));
       for(let j=0;j<rr.length;j++){
         const pair=norm(rr[j].s).match(/^(G[12]|SF|FINAL|\d+\s*[-–]\s*\d+\s*POS\.?)?\s*([A-Z]{3})\s*\/\s*([A-Z]{3})$/);

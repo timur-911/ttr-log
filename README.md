@@ -89,3 +89,6 @@ Angle chart counters use Total challenges / Legal / Fault; selected-official sum
 
 ## v0.7.8
 Removed the separate official highlight buttons. Existing individual observation buttons retain hover/focus inspection of a single ray; clicking any observation toggles highlighting all observations of that official (or the P2P group). Other rays stay dimmed. The selected group summary and overall Total challenges / Legal / Fault counters are retained. Clicking another observation of the same official clears the group; selecting a different official switches the group. Direct ray click remains individual inspection.
+
+## Schedule importer v0.5
+Derive match-table column widths from PDF Table 1 and Table 2 header positions. The Day 6 three-table layout has a 154.6 pt pitch versus 122.2 pt in the four-table layout. Keep the first table's known template origin, reject missing or implausible headers, and retain preview and existing-record safeguards. Re-import the official PDF as admin to apply the changes to Supabase.
