@@ -98,3 +98,6 @@ Service Toss Angle: selecting a named calling official (observation click or Cal
 
 ## v0.7.10
 Added Adjusted Mean Fault angle as the fourth horizontal bar metric. Fixed exploratory shrinkage k=5: (n × raw mean + k × overall Fault mean)/(n+k). Baseline is observation-weighted across named U/AU faults in the current source (and table scope for live data), including single observations, independent of the selected official. P2P and unknown officials excluded. Minimum two faults for displayed estimates; insufficient samples last. Hover shows both means, n, baseline and k. Blue bars and overall-mean marker distinguish the adjusted metric. This is a descriptive smoothed estimate, not a measure of umpire competence.
+
+## v0.7.11
+Added Mean fault service angle to the KPI row, using the arithmetic mean of measured angles >30° from exactly the same filtered observations as Total challenges / Legal / Fault (including P2P in geometric view when selected, and named U/AU only in bar view). Display — for zero faults. The aggregate descriptive KPI does not impose the two-observation threshold used for individual official comparisons. Four columns on desktop, two on narrow screens.

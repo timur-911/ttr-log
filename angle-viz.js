@@ -7,7 +7,7 @@ function normalize(rows){return rows.filter(d=>d.angle!==null&&d.angle!==undefin
 function filterRows(rows,official,range,target){return rows.filter(d=>(!official||d.official===official)&&(!target||d.target===target)&&(!range||(range==='legal'?d.angle<=30:d.angle>30)));}
 const color=d=>d.angle<=30?'#80e2cc':'#ff9797';
 const delta=a=>(a-30>0?'+':'')+(a-30).toFixed(2)+'°';
-function angleCounts(rows){const green=rows.filter(d=>d.angle<=30).length;return {total:rows.length,green,red:rows.length-green};}
+function angleCounts(rows){const faults=rows.filter(d=>d.angle>30),red=faults.length;return {total:rows.length,green:rows.length-red,red,meanFault:red?faults.reduce((sum,d)=>sum+d.angle,0)/red:null};}
 function faultStats(rows){const faults=rows.filter(d=>d.angle>30);return {n:faults.length,mean:faults.length>=2?faults.reduce((sum,d)=>sum+d.angle,0)/faults.length:null};}
 function insufficientFaults(n){return 'Insufficient number of serves: '+n+' service angle fault'+(n===1?'':'s')+' called';}
 const FAULT_SHRINKAGE_K=5;
@@ -64,7 +64,7 @@ function draw(){
  const scopeRows=filterRows(source,officialEl.value,'',target);
  const data=filterRows(source,officialEl.value,barView?'':$('angleRange').value,target).sort((a,b)=>a.angle-b.angle||String(a.created).localeCompare(String(b.created))||a.id.localeCompare(b.id));
  const counts=angleCounts(barView?data.filter(d=>d.target==='official'&&d.official&&d.official!=='Unknown calling official'):data);
- $('angleTotal').textContent=counts.total;$('angleLegalCount').textContent=counts.green;$('angleFaultCount').textContent=counts.red;
+ $('angleTotal').textContent=counts.total;$('angleLegalCount').textContent=counts.green;$('angleFaultCount').textContent=counts.red;$('angleFaultMean').textContent=counts.meanFault===null?'—':counts.meanFault.toFixed(2)+'°';
  const highlightSummary=$('angleHighlightSummary');
  const buckets=new Map();for(const d of data){if(!buckets.has(d.official))buckets.set(d.official,[]);buckets.get(d.official).push(d);}
  if(highlightOfficial!==null&&!buckets.has(highlightOfficial))highlightOfficial=null;
