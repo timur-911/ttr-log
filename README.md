@@ -113,3 +113,6 @@ Geometric angle plot: Include P2P checkbox in the top-right corner, unchecked by
 
 ## v0.7.15
 Added Fault angle range select above the horizontal comparison (Fault challenges, Mean Fault angle, Adjusted Mean Fault angle), default All Fault angles; bands (30,32], (32,35], (35,40], (40,180]. Filter applies to actual observations, KPIs, min/max, sample-size thresholds and mean estimates; Total challenges and geometric plot unaffected. Raw mean view replaces the 30° vertical reference with the observation-weighted pooled mean of the corresponding filtered named U/AU Fault observations. Adjusted mean retains 30° reference and uses a band-specific pooled baseline independent of individual official selection.
+
+## v0.7.16
+Mean Fault angle range plot now uses a continuous gold dashed pooled-mean line across the chart, with a numeric label above the axis. It replaces the per-row blue reference markers and does not draw a 30° threshold line. Baseline remains the observation-weighted mean of all matching named U/AU Fault measurements, including single observations, respecting active filters. Adjusted plot unchanged.

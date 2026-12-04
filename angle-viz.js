@@ -45,9 +45,9 @@ function drawBars(host,rows,metric,mu,band=''){
  const stats=officialStats(rows,metric,mu),isMean=metric==='mean'||metric==='adjusted';
  const panel=document.createElement('div');panel.className='angle-bars';host.append(panel);
  const title=document.createElement('div');title.className='angle-bar-title';title.textContent=metric==='adjusted'?'Adjusted Mean Fault angle by calling official':metric==='mean'?'Mean Fault angle by calling official':metric==='fault'?'Fault challenges by calling official':'Total challenges by calling official';panel.append(title);
- const note=document.createElement('p');note.className='angle-bar-note';note.textContent=metric==='adjusted'?'Shrinkage estimate: (n × raw mean + 5 × overall Fault mean) / (n + 5). Observed min–max range; blue vertical tick = adjusted mean, which may lie outside the observed range. Minimum 3 Fault observations for adjusted mean and range; sorted descending, insufficient samples last.':metric==='mean'?'Measured Fault angle range (min–max); white vertical tick = official mean, blue dashed reference = pooled mean. Minimum 2 Fault observations for mean. Sorted descending; insufficient samples last.':metric==='fault'?'Measured angles >30° only. Sorted by count.':'Measured U/AU challenges; green = Legal, red = Fault. Sorted by total.';panel.append(note);
+ const note=document.createElement('p');note.className='angle-bar-note';note.textContent=metric==='adjusted'?'Shrinkage estimate: (n × raw mean + 5 × overall Fault mean) / (n + 5). Observed min–max range; blue vertical tick = adjusted mean, which may lie outside the observed range. Minimum 3 Fault observations for adjusted mean and range; sorted descending, insufficient samples last.':metric==='mean'?'Measured Fault angle range (min–max); white vertical tick = official mean, gold dashed reference = pooled mean. Minimum 2 Fault observations for mean. Sorted descending; insufficient samples last.':metric==='fault'?'Measured angles >30° only. Sorted by count.':'Measured U/AU challenges; green = Legal, red = Fault. Sorted by total.';panel.append(note);
  const scope=document.createElement('p');scope.className='angle-bar-note';scope.textContent='P2P and unidentified officials excluded. Subject to Calling official and Challenge target filters.'+(band?' Only Fault observations in the selected angle band are included.':' All measured angles in the selected source are included.')+' The geometric Angle range filter does not apply.';panel.append(scope);
- if(metric==='mean'){const baseline=document.createElement('p');baseline.className='angle-bar-note';baseline.textContent='Overall Fault mean: '+(mu===null?'—':mu.toFixed(2)+'°')+' · All corresponding named U/AU Fault observations, weighted equally, including single observations. Blue dashed reference = overall mean.';panel.append(baseline);}
+ if(metric==='mean'){const baseline=document.createElement('p');baseline.className='angle-bar-note';baseline.textContent='Overall Fault mean: '+(mu===null?'—':mu.toFixed(2)+'°')+' · All corresponding named U/AU Fault observations, weighted equally, including single observations. Gold dashed reference = overall mean.';panel.append(baseline);}
  if(metric==='adjusted'){const baseline=document.createElement('p');baseline.className='angle-bar-note';baseline.textContent='Overall Fault mean: '+(mu===null?'—':mu.toFixed(2)+'°')+' · k = '+FAULT_SHRINKAGE_K+' · Reference includes all named U/AU Fault observations in the selected source, table scope and Fault angle band, including n = 1; independent of Calling official filter. Blue dashed reference = overall mean; gold = 30° limit. This is not an umpire performance score.';panel.append(baseline);}
  if(!stats.length){panel.append(document.createTextNode('No named calling officials in the selected data.'));return;}
  const maxValue=Math.max(0,...stats.map(s=>s[metric]??0)),max=Math.max(4,Math.ceil(maxValue/4)*4);
@@ -56,6 +56,9 @@ function drawBars(host,rows,metric,mu,band=''){
  const axis=document.createElement('div');axis.className='angle-bar-axis';const empty=document.createElement('span'),scale=document.createElement('div'),unit=document.createElement('span');scale.className='angle-bar-axis-scale';unit.className='angle-bar-value';unit.textContent=isMean?'Mean °':'Count';
  const ticks=range?Array.from({length:Math.round((range.hi-range.lo)/range.step)+1},(_,i)=>range.lo+i*range.step):Array.from({length:5},(_,i)=>max*i/4);
  for(const v of ticks){const tick=document.createElement('span');tick.style.left=pos(v)+'%';tick.textContent=Number(v.toFixed(1))+(isMean?'°':'');scale.append(tick);}axis.append(empty,scale,unit);panel.append(axis);
+ const rowGroup=document.createElement('div');rowGroup.className='angle-range-rows';panel.append(rowGroup);
+ if(metric==='mean'&&mu!==null){const header=document.createElement('div');header.className='angle-bar-axis angle-pooled-header';const blank=document.createElement('span'),labelTrack=document.createElement('div'),tail=document.createElement('span');labelTrack.className='angle-pooled-label-track';const label=document.createElement('span');label.className='angle-pooled-label';label.style.left=pos(mu)+'%';label.textContent='Overall mean '+mu.toFixed(2)+'°';labelTrack.append(label);header.append(blank,labelTrack,tail);panel.insertBefore(header,axis);
+ const overlay=document.createElement('div');overlay.className='angle-bar-axis angle-pooled-overlay';const space=document.createElement('span'),track=document.createElement('div'),end=document.createElement('span');track.className='angle-pooled-track';const line=document.createElement('span');line.className='angle-pooled-line';line.style.left=pos(mu)+'%';track.append(line);overlay.append(space,track,end);rowGroup.append(overlay);}
  for(const s of stats){const row=document.createElement('div');row.className='angle-bar-row';const name=document.createElement('div'),track=document.createElement('div'),value=document.createElement('div');name.className='angle-bar-name';name.textContent=s.name;track.className='angle-bar-track';value.className='angle-bar-value';
  const fill=(v,c)=>{const f=document.createElement('div');f.className='angle-bar-fill';f.style.width=(v/max*100)+'%';f.style.background=c;track.append(f);};
  if(metric==='total'){fill(s.legal,'#80e2cc');fill(s.fault,'#ff9797');value.textContent=s.total;row.title=s.name+' · '+s.total+' challenges · '+s.legal+' Legal / '+s.fault+' Fault';}
@@ -64,7 +67,7 @@ function drawBars(host,rows,metric,mu,band=''){
  track.classList.add('angle-range-track');
  const marker=(cls,v)=>{const e=document.createElement('span');e.className=cls;e.style.left=pos(v)+'%';track.append(e);return e;};
  if(metric==='adjusted')marker('angle-reference',30);
- if(mu!==null){const baseline=marker('angle-reference',mu);baseline.style.borderLeftColor='#89bfff';}
+ if(metric==='adjusted'&&mu!==null){const baseline=marker('angle-reference',mu);baseline.style.borderLeftColor='#89bfff';}
  const suppressed=metric==='adjusted'&&s.n<MIN_ADJUSTED_FAULTS;
  if(!suppressed&&s.min!==null){const line=marker('angle-observed-range',s.min);line.style.width=Math.max(0,pos(s.max)-pos(s.min))+'%';if(s.min===s.max){line.classList.add('angle-single-observation');}else{marker('angle-range-end',s.min);marker('angle-range-end',s.max);}}
  const v=s[metric];const rangeText=suppressed?'Range hidden (minimum 3 Fault observations)':s.min===null?'No Fault measurements':'Min: '+s.min.toFixed(2)+'° · Max: '+s.max.toFixed(2)+'°';
@@ -73,7 +76,7 @@ function drawBars(host,rows,metric,mu,band=''){
  row.tabIndex=0;row.setAttribute('aria-label',row.title);
  const tip=document.createElement('span');tip.className='angle-range-tooltip';tip.setAttribute('role','tooltip');tip.textContent=row.title;track.append(tip);
  }
- row.append(name,track,value);panel.append(row);}
+ row.append(name,track,value);rowGroup.append(row);}
 }
 function draw(){
  const host=$('anglePlot'),list=$('angleList'),detail=$('angleDetail');if(!host)return;
