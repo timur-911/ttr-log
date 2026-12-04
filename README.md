@@ -110,3 +110,6 @@ Adjusted Mean Fault angle requires at least 3 Fault observations. For smaller sa
 
 ## v0.7.14
 Geometric angle plot: Include P2P checkbox in the top-right corner, unchecked by default for all sources. Checked includes P2P alongside U/AU within other active filters; unchecked shows U/AU only. Synchronizes with the existing Challenge target selector (including P2P-only). Ray list and KPI counts/mean share the same selection. Source changes, manual Report refresh and CSV import reset to U/AU only. Checkbox hidden in bar view, where named official comparisons exclude P2P as before. No records modified.
+
+## v0.7.15
+Added Fault angle range select above the horizontal comparison (Fault challenges, Mean Fault angle, Adjusted Mean Fault angle), default All Fault angles; bands (30,32], (32,35], (35,40], (40,180]. Filter applies to actual observations, KPIs, min/max, sample-size thresholds and mean estimates; Total challenges and geometric plot unaffected. Raw mean view replaces the 30° vertical reference with the observation-weighted pooled mean of the corresponding filtered named U/AU Fault observations. Adjusted mean retains 30° reference and uses a band-specific pooled baseline independent of individual official selection.
