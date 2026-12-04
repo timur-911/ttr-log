@@ -107,3 +107,6 @@ Mean Fault angle and Adjusted Mean Fault angle now use horizontal observed minâ€
 
 ## v0.7.13
 Adjusted Mean Fault angle requires at least 3 Fault observations. For smaller samples, the observed range and adjusted marker are hidden, with a dash and information tooltip; rows remain visible at the bottom. Raw mean still requires 2. Overall reference continues to include every named U/AU Fault observation. k=5 unchanged; three observations do not mathematically guarantee an adjusted estimate inside the observed range.
+
+## v0.7.14
+Geometric angle plot: Include P2P checkbox in the top-right corner, unchecked by default for all sources. Checked includes P2P alongside U/AU within other active filters; unchecked shows U/AU only. Synchronizes with the existing Challenge target selector (including P2P-only). Ray list and KPI counts/mean share the same selection. Source changes, manual Report refresh and CSV import reset to U/AU only. Checkbox hidden in bar view, where named official comparisons exclude P2P as before. No records modified.

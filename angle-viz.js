@@ -79,6 +79,7 @@ function draw(){
  if([...officialEl.options].map(o=>o.value).join('|')!==['',...names].join('|')){officialEl.replaceChildren(new Option('All officials',''),...names.map(n=>new Option(n,n)));officialEl.value=names.includes(old)?old:'';}
  officialEl.disabled=target==='opponent';
  const barView=$('angleView').value==='bars';
+ $('angleIncludeP2P').checked=target!=='official';$('angleP2PWrap').hidden=barView;
  $('angleBarMetricWrap').hidden=!barView;$('angleRange').disabled=barView;$('angleRayLegend').hidden=barView;$('angleLayout').classList.toggle('bar-view',barView);
  const scopeRows=filterRows(source,officialEl.value,'',target);
  const data=filterRows(source,officialEl.value,barView?'':$('angleRange').value,target).sort((a,b)=>a.angle-b.angle||String(a.created).localeCompare(String(b.created))||a.id.localeCompare(b.id));
@@ -164,7 +165,7 @@ async function refreshReport(automatic=false){
  if(/^\s*</.test(csv)||/text\/html/i.test(response.headers.get('content-type')||''))throw Error('Google returned a sign-in page or HTML instead of CSV.');
  const next=parseReportCSV(csv,true).map(d=>({...d,id:d.id.replace(/^import-/,'sheet-'),source:d.source.replace('Imported Report','Google Sheets · Report')}));
  reportRows=next;reportUpdated=new Date();importError='';selected=null;
- if(!automatic){highlightOfficial=null;$('angleSource').value='snapshot';$('angleOfficial').value='';$('angleTarget').value='';$('angleRange').value='';}
+ if(!automatic){highlightOfficial=null;$('angleSource').value='snapshot';$('angleOfficial').value='';$('angleTarget').value='official';$('angleRange').value='';}
  draw();status.textContent='Updated · '+next.length+' measurements ('+next.filter(d=>d.target==='official').length+' U/AU, '+next.filter(d=>d.target==='opponent').length+' P2P).';
  }catch(err){status.textContent='Refresh failed. Previous data retained. '+(err.name==='AbortError'?'Request timed out.':err.message||String(err))+' Use CSV import if needed.';}
  finally{clearTimeout(timeout);reportBusy=false;button.disabled=false;button.textContent='Refresh Google Sheets data';}
@@ -172,9 +173,10 @@ async function refreshReport(automatic=false){
 $('angleRefresh').addEventListener('click',()=>refreshReport(false));
 window.refreshAngleReportOnOpen=()=>{if($('angleSource').value==='snapshot')refreshReport(true);};
 window.renderAngleViz=rows=>{liveRows=normalize(rows);draw();};
-$('angleSource').addEventListener('change',()=>{selected=null;highlightOfficial=null;$('angleOfficial').value='';$('angleRange').value='';$('angleTarget').value=$('angleSource').value==='live'?'official':'';draw();if($('angleSource').value==='snapshot')refreshReport(true);});
-$('angleFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5*1024*1024)throw Error('CSV exceeds 5 MB.');if(!window.d3)throw Error('D3 library unavailable.');const text=(await file.text()).replace(/^\uFEFF/,'');let rows=window.d3.csvParseRows(text);if(!rows.some(r=>/service\s+toss\s+angle/i.test(r[1]||'')))rows=window.d3.dsvFormat(';').parseRows(text);const parsed=parseReportRows(rows);importedRows=parsed;highlightOfficial=null;importName=file.name;importError='';$('angleSource').value='upload';$('angleOfficial').value='';$('angleTarget').value='';$('angleRange').value='';selected=null;}catch(err){importError=err.message||String(err);}finally{e.target.value='';draw();}});
-$('angleTarget').value=$('angleSource').value==='live'?'official':'';
+$('angleSource').addEventListener('change',()=>{selected=null;highlightOfficial=null;$('angleOfficial').value='';$('angleRange').value='';$('angleTarget').value='official';draw();if($('angleSource').value==='snapshot')refreshReport(true);});
+$('angleFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5*1024*1024)throw Error('CSV exceeds 5 MB.');if(!window.d3)throw Error('D3 library unavailable.');const text=(await file.text()).replace(/^\uFEFF/,'');let rows=window.d3.csvParseRows(text);if(!rows.some(r=>/service\s+toss\s+angle/i.test(r[1]||'')))rows=window.d3.dsvFormat(';').parseRows(text);const parsed=parseReportRows(rows);importedRows=parsed;highlightOfficial=null;importName=file.name;importError='';$('angleSource').value='upload';$('angleOfficial').value='';$('angleTarget').value='official';$('angleRange').value='';selected=null;}catch(err){importError=err.message||String(err);}finally{e.target.value='';draw();}});
+$('angleTarget').value='official';
+$('angleIncludeP2P').addEventListener('change',()=>{selected=null;highlightOfficial=null;$('angleTarget').value=$('angleIncludeP2P').checked?'':'official';draw();});
 ['angleView','angleBarMetric'].forEach(id=>$(id).addEventListener('change',()=>{selected=null;draw();}));
 ['angleOfficial','angleRange','angleTarget'].forEach(id=>$(id)?.addEventListener('change',()=>{selected=null;highlightOfficial=null;draw();}));
 })();
