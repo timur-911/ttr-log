@@ -101,3 +101,6 @@ Added Adjusted Mean Fault angle as the fourth horizontal bar metric. Fixed explo
 
 ## v0.7.11
 Added Mean fault service angle to the KPI row, using the arithmetic mean of measured angles >30° from exactly the same filtered observations as Total challenges / Legal / Fault (including P2P in geometric view when selected, and named U/AU only in bar view). Display — for zero faults. The aggregate descriptive KPI does not impose the two-observation threshold used for individual official comparisons. Four columns on desktop, two on narrow screens.
+
+## v0.7.12
+Mean Fault angle and Adjusted Mean Fault angle now use horizontal observed min–max ranges with a vertical mean marker, starting at the 30° legal limit. The adjusted marker may lie outside the actual observed range; it is not clipped or confused with a confidence interval. One Fault is shown as a dot, with no mean and the existing insufficient-sample information; no Fault has no range. Hover/focus shows min, max, raw mean, n and adjusted parameters when applicable. Count modes retain horizontal count bars. Sort order and filters unchanged.
