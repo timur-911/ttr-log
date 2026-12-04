@@ -10,12 +10,12 @@ const delta=a=>(a-30>0?'+':'')+(a-30).toFixed(2)+'°';
 function angleCounts(rows){const faults=rows.filter(d=>d.angle>30),red=faults.length;return {total:rows.length,green:rows.length-red,red,meanFault:red?faults.reduce((sum,d)=>sum+d.angle,0)/red:null};}
 function faultStats(rows){const faults=rows.filter(d=>d.angle>30);return {n:faults.length,min:faults.length?Math.min(...faults.map(d=>d.angle)):null,max:faults.length?Math.max(...faults.map(d=>d.angle)):null,mean:faults.length>=2?faults.reduce((sum,d)=>sum+d.angle,0)/faults.length:null};}
 function insufficientFaults(n){return 'Insufficient number of serves: '+n+' service angle fault'+(n===1?'':'s')+' called';}
-const FAULT_SHRINKAGE_K=5;
+const FAULT_SHRINKAGE_K=5,MIN_ADJUSTED_FAULTS=3;
 function overallFaultMean(rows){const values=rows.filter(d=>d.target==='official'&&d.official&&d.official!=='Unknown calling official'&&d.angle>30);return values.length?values.reduce((s,d)=>s+d.angle,0)/values.length:null;}
-function adjustedFaultMean(mean,n,mu,k=FAULT_SHRINKAGE_K){return n>=2&&mean!==null&&mu!==null?(n*mean+k*mu)/(n+k):null;}
+function adjustedFaultMean(mean,n,mu,k=FAULT_SHRINKAGE_K){return n>=MIN_ADJUSTED_FAULTS&&mean!==null&&mu!==null?(n*mean+k*mu)/(n+k):null;}
 function officialStats(rows,metric,mu=overallFaultMean(rows)){const buckets=new Map();for(const d of rows){if(d.target!=='official'||!d.official||d.official==='Unknown calling official')continue;if(!buckets.has(d.official))buckets.set(d.official,[]);buckets.get(d.official).push(d);}
  return [...buckets].map(([name,values])=>{const c=angleCounts(values),f=faultStats(values);return {name,total:c.total,legal:c.green,fault:c.red,mean:f.mean,adjusted:adjustedFaultMean(f.mean,f.n,mu),n:f.n,min:f.min,max:f.max};}).sort((a,b)=>{const av=a[metric],bv=b[metric];return (av===null)-(bv===null)||(bv??0)-(av??0)||a.name.localeCompare(b.name);});}
-function infoIcon(n){const wrap=document.createElement('span');wrap.className='angle-info';wrap.tabIndex=0;wrap.textContent='i';wrap.setAttribute('aria-label',insufficientFaults(n));const tip=document.createElement('span');tip.className='angle-tip';tip.setAttribute('role','tooltip');tip.textContent=insufficientFaults(n);wrap.append(tip);return wrap;}
+function infoIcon(n,minimum=2){const wrap=document.createElement('span');wrap.className='angle-info';wrap.tabIndex=0;wrap.textContent='i';const message=insufficientFaults(n)+(minimum>2?' · Minimum required: '+minimum:'');wrap.setAttribute('aria-label',message);const tip=document.createElement('span');tip.className='angle-tip';tip.setAttribute('role','tooltip');tip.textContent=message;wrap.append(tip);return wrap;}
 function rayStyle(row,highlight,activeId){const active=row.id===activeId,match=highlight!==null&&row.official===highlight,dim=highlight!==null&&!match;return {width:active?3.7:match?2.6:1.35,opacity:active?1:match?1:dim?.10:.43,dot:active?5:match?4:2.9,dotOpacity:active||match?1:dim?.18:.8,dim,raise:active||match};}
 let liveRows=[],importedRows=[],selected=null,highlightOfficial=null,importName='',importError='';
 let reportRows=normalize(window.angleReportSnapshot||[]),reportUpdated=null,reportBusy=false;
@@ -33,7 +33,7 @@ function parseReportRows(rows,allowEmpty=false){
 }
 function currentSource(){const mode=$('angleSource').value;return mode==='live'?liveRows:mode==='upload'?importedRows:reportRows;}
 function rangeScale(stats,metric,mu){
- const lo=30,high=Math.max(40,...stats.map(s=>s.max??lo),...stats.map(s=>s[metric]??lo),metric==='adjusted'?(mu??lo):lo);
+ const lo=30,visible=metric==='adjusted'?stats.filter(s=>s.n>=MIN_ADJUSTED_FAULTS):stats,high=Math.max(40,...visible.map(s=>s.max??lo),...stats.map(s=>s[metric]??lo),metric==='adjusted'?(mu??lo):lo);
  const step=Math.max(2,Math.ceil((high-lo)/10)*2),hi=lo+step*Math.ceil((high-lo)/step);
  return {lo,hi,step,position:v=>(v-lo)/(hi-lo)*100};
 }
@@ -41,7 +41,7 @@ function drawBars(host,rows,metric,mu){
  const stats=officialStats(rows,metric,mu),isMean=metric==='mean'||metric==='adjusted';
  const panel=document.createElement('div');panel.className='angle-bars';host.append(panel);
  const title=document.createElement('div');title.className='angle-bar-title';title.textContent=metric==='adjusted'?'Adjusted Mean Fault angle by calling official':metric==='mean'?'Mean Fault angle by calling official':metric==='fault'?'Fault challenges by calling official':'Total challenges by calling official';panel.append(title);
- const note=document.createElement('p');note.className='angle-bar-note';note.textContent=metric==='adjusted'?'Shrinkage estimate: (n × raw mean + 5 × overall Fault mean) / (n + 5). Observed min–max range; blue vertical tick = adjusted mean, which may lie outside the observed range. Minimum 2 Fault observations for mean; sorted descending, insufficient samples last.':metric==='mean'?'Measured Fault angle range (min–max); vertical tick = arithmetic mean. Minimum 2 Fault observations for mean. Sorted descending; insufficient samples last.':metric==='fault'?'Measured angles >30° only. Sorted by count.':'Measured U/AU challenges; green = Legal, red = Fault. Sorted by total.';panel.append(note);
+ const note=document.createElement('p');note.className='angle-bar-note';note.textContent=metric==='adjusted'?'Shrinkage estimate: (n × raw mean + 5 × overall Fault mean) / (n + 5). Observed min–max range; blue vertical tick = adjusted mean, which may lie outside the observed range. Minimum 3 Fault observations for adjusted mean and range; sorted descending, insufficient samples last.':metric==='mean'?'Measured Fault angle range (min–max); vertical tick = arithmetic mean. Minimum 2 Fault observations for mean. Sorted descending; insufficient samples last.':metric==='fault'?'Measured angles >30° only. Sorted by count.':'Measured U/AU challenges; green = Legal, red = Fault. Sorted by total.';panel.append(note);
  const scope=document.createElement('p');scope.className='angle-bar-note';scope.textContent='P2P and unidentified officials excluded. Includes all measured angles in the selected source, subject to Calling official and Challenge target filters. Angle range filter applies only to the geometric plot.';panel.append(scope);
  if(metric==='adjusted'){const baseline=document.createElement('p');baseline.className='angle-bar-note';baseline.textContent='Overall Fault mean: '+(mu===null?'—':mu.toFixed(2)+'°')+' · k = '+FAULT_SHRINKAGE_K+' · Reference includes all named U/AU Fault observations in the selected source and table scope, including n = 1; independent of Calling official filter. Blue dashed reference = overall mean; gold = 30° limit. This is not an umpire performance score.';panel.append(baseline);}
  if(!stats.length){panel.append(document.createTextNode('No named calling officials in the selected data.'));return;}
@@ -60,9 +60,10 @@ function drawBars(host,rows,metric,mu){
  const marker=(cls,v)=>{const e=document.createElement('span');e.className=cls;e.style.left=pos(v)+'%';track.append(e);return e;};
  marker('angle-reference',30);
  if(metric==='adjusted'&&mu!==null){const baseline=marker('angle-reference',mu);baseline.style.borderLeftColor='#89bfff';}
- if(s.min!==null){const line=marker('angle-observed-range',s.min);line.style.width=Math.max(0,pos(s.max)-pos(s.min))+'%';if(s.min===s.max){line.classList.add('angle-single-observation');}else{marker('angle-range-end',s.min);marker('angle-range-end',s.max);}}
- const v=s[metric];const rangeText=s.min===null?'No Fault measurements':'Min: '+s.min.toFixed(2)+'° · Max: '+s.max.toFixed(2)+'°';
- if(v===null){value.textContent='—';value.append(infoIcon(s.n));row.title=s.name+' · '+rangeText+' · '+insufficientFaults(s.n);}
+ const suppressed=metric==='adjusted'&&s.n<MIN_ADJUSTED_FAULTS;
+ if(!suppressed&&s.min!==null){const line=marker('angle-observed-range',s.min);line.style.width=Math.max(0,pos(s.max)-pos(s.min))+'%';if(s.min===s.max){line.classList.add('angle-single-observation');}else{marker('angle-range-end',s.min);marker('angle-range-end',s.max);}}
+ const v=s[metric];const rangeText=suppressed?'Range hidden (minimum 3 Fault observations)':s.min===null?'No Fault measurements':'Min: '+s.min.toFixed(2)+'° · Max: '+s.max.toFixed(2)+'°';
+ if(v===null){value.textContent='—';value.append(infoIcon(s.n,metric==='adjusted'?MIN_ADJUSTED_FAULTS:2));row.title=s.name+' · '+rangeText+' · '+insufficientFaults(s.n);}
  else{const m=marker('angle-range-mean',v);if(metric==='adjusted')m.classList.add('adjusted');value.textContent=v.toFixed(2)+'°';value.style.color=metric==='adjusted'?'#89bfff':'#ff9797';row.title=s.name+' · '+rangeText+' · Raw mean: '+s.mean.toFixed(2)+'° · Fault n = '+s.n+(metric==='adjusted'?' · Adjusted mean: '+s.adjusted.toFixed(2)+'° · Overall mean: '+mu.toFixed(2)+'° · k = '+FAULT_SHRINKAGE_K:'');}
  row.tabIndex=0;row.setAttribute('aria-label',row.title);
  const tip=document.createElement('span');tip.className='angle-range-tooltip';tip.setAttribute('role','tooltip');tip.textContent=row.title;track.append(tip);

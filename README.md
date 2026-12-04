@@ -104,3 +104,6 @@ Added Mean fault service angle to the KPI row, using the arithmetic mean of meas
 
 ## v0.7.12
 Mean Fault angle and Adjusted Mean Fault angle now use horizontal observed min–max ranges with a vertical mean marker, starting at the 30° legal limit. The adjusted marker may lie outside the actual observed range; it is not clipped or confused with a confidence interval. One Fault is shown as a dot, with no mean and the existing insufficient-sample information; no Fault has no range. Hover/focus shows min, max, raw mean, n and adjusted parameters when applicable. Count modes retain horizontal count bars. Sort order and filters unchanged.
+
+## v0.7.13
+Adjusted Mean Fault angle requires at least 3 Fault observations. For smaller samples, the observed range and adjusted marker are hidden, with a dash and information tooltip; rows remain visible at the bottom. Raw mean still requires 2. Overall reference continues to include every named U/AU Fault observation. k=5 unchanged; three observations do not mathematically guarantee an adjusted estimate inside the observed range.
