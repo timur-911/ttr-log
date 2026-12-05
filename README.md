@@ -167,3 +167,6 @@ Supports the Day 8 portrait single-table schedule (06 Dec 2026), whose banner/da
 
 ## v0.7.30
 Removed the Origin text label from the Service Toss Angle geometric diagram. Geometry and measurements are unchanged.
+
+## v0.7.31 — Login Log
+Requires the previously installed Supabase login_log table, ttr_log_login() and ttr_can_view_login_log() RPCs and owner-only SELECT RLS. On authorized TTR startup (including restored sessions), call the server-side session-deduplicated audit function. Server permission controls the hidden Login Log tab; check again before reading latest 500 records. No tokens, passwords or IPs saved by this feature. Audit failure is surfaced separately and does not block TTR entry. Existing sessions first seen after deployment have registration time, not original login time. Failed auth attempts remain in Supabase Auth Audit Logs. No client-side role or email grants access. Backend SQL already executed by administrator; actual browser/DB integration must be verified after deployment.
