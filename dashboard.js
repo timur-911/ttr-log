@@ -6,7 +6,7 @@
  const percent=r=>r.pct===null?'—':r.pct.toFixed(1)+'%';
  const rate=r=>r.pct===null?'—':percent(r)+' ('+r.n+'/'+r.d+')';
  const number=x=>x===null?'—':String(x);
- let all=[],matches=[],loadedAt=null,activeTheme='aspect';
+ let all=[],matches=[],loadedAt=null,combined=[],combinedLoadedAt=null,combinedError='',activeTheme='aspect',scopedAngles=[];
  const themeSelections={umpire:'',aspect:'',team:'',player:''};
  const themeDefs={umpire:{label:'Umpire',dimension:'official',entity:'Calling official',outcome:'internal'},aspect:{label:'Aspect',dimension:'aspect',entity:'Challenge aspect',outcome:'external'},team:{label:'Team',dimension:'team',entity:'Challenger team',outcome:'external'},player:{label:'Player',dimension:'challenger',entity:'Challenger',outcome:'external'}};
 
@@ -58,9 +58,9 @@
  let scopedRows=[];
  const fmt=v=>v===null?'—':Number(v).toFixed(2);
  function renderServiceLab(rows){
-  const id=$('labMeasure').value,d=A.measures[id],source=A.measureRows(rows,id),obs=A.observations(rows,id),s=A.describe(obs,id);
-  const skipped=source.filter(r=>!r.conclusive).length,missing=source.filter(r=>r.conclusive&&!Number.isFinite(r[id])).length;
-  $('labScope').textContent=d.label+' · '+d.unit+' · '+s.n+' valid conclusive measurements · '+skipped+' non-conclusive/unknown outcome excluded · '+missing+' missing/invalid measurement(s). '+(id==='trajectory'?'Minimum visibility during trajectory; 0% = fault under current recording convention.':id==='strike'?'100% = legal under current recording convention.':id==='angle'?'Legal ≤ 30°.':'Legal ≥ 16 cm.');
+  const id=$('labMeasure').value,d=A.measures[id],input=id==='angle'?scopedAngles:rows,source=A.measureRows(input,id),obs=A.observations(input,id),s=A.describe(obs,id);
+  const skipped=source.filter(r=>!r.conclusive&&!r.measurementConfirmed).length,missing=source.filter(r=>(r.conclusive||r.measurementConfirmed)&&!Number.isFinite(r[id])).length;
+  $('labScope').textContent=d.label+' · '+d.unit+' · '+s.n+' valid measurements · '+skipped+' non-conclusive/unknown measurement excluded · '+missing+' missing/invalid measurement(s). '+(id==='angle'?'Angle source: '+$('dashAngleSource').selectedOptions[0].textContent+'; unknown challenge outcomes retained for measured geometry only. ': '')+(id==='trajectory'?'Minimum visibility during trajectory; 0% = fault under current recording convention.':id==='strike'?'100% = legal under current recording convention.':id==='angle'?'Legal ≤ 30°.':'Legal ≥ 16 cm.');
   const cards=[['Measured',s.n],['Legal',s.legal],['Fault',s.fault],['Fault share',percent(s.faultRate)],['Mean',fmt(s.mean)],['Median',fmt(s.median)],['Min',fmt(s.min)],['Max',fmt(s.max)],['Mean signed legal margin',fmt(s.meanMargin)]];
   $('labKpis').innerHTML=cards.map(([k,v])=>'<div class="dash-kpi"><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('');
   $('labQuartileKpis').innerHTML=[['Q1',fmt(s.q1)],['Q3',fmt(s.q3)],['Sample SD',fmt(s.sd)],['IQR',fmt(s.q1===null?null:s.q3-s.q1)]].map(([k,v])=>'<div class="dash-kpi"><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('');
@@ -72,7 +72,7 @@
   const dim=$('labGroup').value,groups=A.measureGroups(obs,id,dim);
   table('labGroups',[['label',$('labGroup').selectedOptions[0].textContent],['n','n'],['legal','Legal'],['fault','Fault'],[r=>percent(r.faultRate),'Fault share'],[r=>fmt(r.min),'Min'],[r=>fmt(r.median),'Median'],[r=>fmt(r.max),'Max'],[r=>fmt(r.mean),'Mean'],[r=>fmt(r.meanMargin),'Mean margin'],['successful','Successful'],['unsuccessful','Unsuccessful']],groups);
   table('labQuartileGroups',[['label',$('labGroup').selectedOptions[0].textContent],['n','n'],[r=>fmt(r.min),'Min'],[r=>fmt(r.q1),'Q1'],[r=>fmt(r.median),'Median'],[r=>fmt(r.q3),'Q3'],[r=>fmt(r.max),'Max'],[r=>fmt(r.q1===null?null:r.q3-r.q1),'IQR'],[r=>fmt(r.sd),'Sample SD']],groups);
-  table('labObservations',[['day','Date'],['table','Table'],['challengerName','Challenger'],['subjectName','Subject player'],[r=>A.dimensions.official(r),'Calling official'],[r=>A.dimensions.target(r),'Target'],[r=>A.dimensions.discipline(r),'Discipline'],[r=>fmt(r.value),'Value ('+d.unit+')'],[r=>fmt(d.margin(r.value)),'Signed margin'],[r=>d.legal(r.value)?'Legal':'Fault','Measured class'],['outcome','Recorded outcome']],obs.slice().sort((a,b)=>a.value-b.value));
+  table('labObservations',[['day','Date'],['table','Table'],['challengerName','Challenger'],['subjectName','Subject player'],[r=>A.dimensions.official(r),'Calling official'],[r=>A.dimensions.target(r),'Target'],[r=>A.dimensions.discipline(r),'Discipline'],[r=>fmt(r.value),'Value ('+d.unit+')'],[r=>fmt(d.margin(r.value)),'Signed margin'],[r=>d.legal(r.value)?'Legal':'Fault','Measured class'],['outcome','Recorded outcome'],[r=>r.source||'TTR Log','Source'],[r=>r.playerLink==='unique_angle_candidate'?'Candidate':r.playerLink||'','Subject link']],obs.slice().sort((a,b)=>a.value-b.value));
  }
 
  const chartColors=['#89bfff','#eab76b','#b4a0e8','#80e2cc','#e5a2bf','#8fcbd3','#c9c88a','#a0afc1'];
@@ -89,11 +89,11 @@
   const metric=metricEl.value,additive=['count','legal','fault'].includes(metric),styleEl=$('sliceChartStyle');
   const styles=additive?[['grouped','Grouped bars'],['stacked','Stacked bars'],...(metric==='count'?[['share','100% stacked bars']]:[])]:[['grouped','Grouped bars']];
   if([...styleEl.options].map(o=>o.value).join('|')!==styles.map(x=>x[0]).join('|')){const prev=styleEl.value;styleEl.replaceChildren(...styles.map(([v,l])=>new Option(l,v)));styleEl.value=styles.some(x=>x[0]===prev)?prev:'grouped';}
-  const style=styleEl.value,share=style==='share',data=A.sliceChartData(rows,{row,series,aspect:measure?'':aspect.value,measure,metric,share});
+  const style=styleEl.value,share=style==='share',data=A.sliceChartData(measure==='angle'?scopedAngles:rows,{row,series,aspect:measure?'':aspect.value,measure,metric,share});
   const host=$('sliceChartPlot'),legend=$('sliceChartLegend'),note=$('sliceChartNote'),axis=$('sliceChartAxis');
   host.replaceChildren();legend.replaceChildren();axis.textContent='';$('sliceChartValues').replaceChildren();
   if(data.error){note.textContent=data.error;return;}
-  note.textContent=data.total+' '+(measure?'valid conclusive measurements':'reviews')+(measure?' / '+data.scoped+' selected reviews':'')+' · '+(data.p2uOnly?'P2U only; P2P excluded.':'Selected challenge targets.')+(share?' Each group totals 100%; denominator is its observation count.':'')+(metric==='faultRate'?' Denominator: valid conclusive measurements in each cell.':'')+(measure?' · '+A.measures[measure].label:'');
+  note.textContent=data.total+' '+(measure?'valid measurements':'reviews')+(measure?' / '+data.scoped+' selected reviews':'')+' · '+(data.p2uOnly?'P2U only; P2P excluded.':'Selected challenge targets.')+(share?' Each group totals 100%; denominator is its observation count.':'')+(metric==='faultRate'?' Denominator: valid measurements in each cell.':'')+(measure?' · '+A.measures[measure].label:'');
   if(!data.rows.length){host.textContent='No observations in the selected scope.';return;}
   // Bound the legend and mark omitted groups explicitly; never combine categories into an unlabeled remainder.
   const limit=12;
@@ -135,6 +135,11 @@
   document.querySelectorAll('[data-dash-theme]').forEach(b=>{const on=b.dataset.dashTheme===activeTheme;b.classList.toggle('active',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;});
   document.querySelectorAll('[data-dash-topics]').forEach(e=>e.hidden=!e.dataset.dashTopics.split(' ').includes(activeTheme));
   const rows=A.thematicRows(base,activeTheme,el.value).rows,m=A.metrics(rows);
+  const combinedMode=$('dashAngleSource').value==='combined';
+  const angleBase=combinedMode?A.filterRows(combined,filters):base;
+  const entity=el.value,angleDimension=activeTheme==='umpire'?'official':activeTheme==='team'?'subjectTeam':activeTheme==='player'?'subject':'aspect';
+  scopedAngles=combinedMode?angleBase.filter(r=>(activeTheme!=='umpire'||r.challenge_target==='official')&&(!entity||A.dimensions[angleDimension](r)===entity)):rows;
+  $('dashAngleSourceNote').textContent=combinedMode?(combinedLoadedAt?'Combined · '+A.observations(scopedAngles,'angle').length+' valid angles in scope · refreshed '+combinedLoadedAt.toLocaleString('en-GB',{timeZone:'Asia/Shanghai',hourCycle:'h23'})+' (UTC+8). ':'Combined not loaded. ')+combinedError+' Operational counts remain original; angle scope uses subject player/team, not inferred challenger. Unknown date/table excluded by specific filters.':'Original angle observations only; operational counts unchanged.';
   const tg=A.thematicGroups(rows,activeTheme);
   const cols=activeTheme==='umpire'?[['label',def.entity],['total','Challenges'],['officialConfirmed','Correct'],['officialOverturned','Wrong'],['inconclusive','Inconclusive'],[r=>rate(r.officialRate),'Correct / conclusive']]:[['label',def.entity],['total','Challenges'],['official','P2U'],['p2p','P2P'],['successful','Successful'],['unsuccessful','Unsuccessful'],['inconclusive','Inconclusive'],[r=>r.successful+r.unsuccessful?(100*r.successful/(r.successful+r.unsuccessful)).toFixed(1)+'% ('+r.successful+'/'+(r.successful+r.unsuccessful)+')':'—','Successful / conclusive']];
   table('dashThemeSummary',cols,tg);
@@ -159,7 +164,7 @@
   table('dashOfficials',[['label','Calling official'],['total','Challenges'],['officialConfirmed','Confirmed'],['officialOverturned','Overturned'],['inconclusive','Inconclusive'],[r=>rate(r.officialRate),'Confirmed / conclusive']],officials);
   const p2p=A.group(rows.filter(r=>r.challenge_target==='opponent'),'aspect').sort((a,b)=>b.total-a.total);
   table('dashP2P',[['label','Challenge aspect'],['total','P2P'],['p2pCorrect','Successful'],['p2pIncorrect','Unsuccessful'],['inconclusive','Inconclusive'],[r=>rate(r.p2pRate),'Success rate']],p2p);
-  const measures=[{label:'Service toss angle (°)',values:rows.filter(r=>Number(r.challenge_type_id)===4&&r.conclusive&&r.angle!==null).map(r=>r.angle),fault:v=>v>30},{label:'Service toss height (cm)',values:rows.filter(r=>Number(r.challenge_type_id)===3&&r.conclusive&&r.height!==null).map(r=>r.height),fault:v=>v<16}].map(x=>({label:x.label,n:x.values.length,faults:x.values.filter(x.fault).length,min:x.values.length?Math.min(...x.values).toFixed(2):'—',max:x.values.length?Math.max(...x.values).toFixed(2):'—',mean:x.values.length?(x.values.reduce((s,v)=>s+v,0)/x.values.length).toFixed(2):'—'}));
+  const measures=[{label:'Service toss angle (°)',values:A.observations(scopedAngles,'angle').map(r=>r.value),fault:v=>v>30},{label:'Service toss height (cm)',values:rows.filter(r=>Number(r.challenge_type_id)===3&&r.conclusive&&r.height!==null).map(r=>r.height),fault:v=>v<16}].map(x=>({label:x.label,n:x.values.length,faults:x.values.filter(x.fault).length,min:x.values.length?Math.min(...x.values).toFixed(2):'—',max:x.values.length?Math.max(...x.values).toFixed(2):'—',mean:x.values.length?(x.values.reduce((s,v)=>s+v,0)/x.values.length).toFixed(2):'—'}));
   table('dashService',[['label','Measurement'],['n','Measured'],['faults','Beyond legal limit'],['min','Min'],['max','Max'],['mean','Mean']],measures);
   const players=A.group(rows,'challengerName').sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label));
   table('dashPlayers',[['label','Challenger'],['total','Challenges'],['successful','Successful'],['unsuccessful','Unsuccessful'],['inconclusive','Inconclusive']],players);
@@ -171,18 +176,18 @@
   $('dashQualityStatus').classList.toggle('error',issues>0);
   table('dashQuality',[['name','Validation check'],['count','Flagged records']],q);
  }
- window.renderTTRDashboard=(input)=>{all=A.normalizeReviews(input.reviews,input.matches,input.officials,input.players,input.types,input.entries||[]);matches=input.matches;loadedAt=input.loadedAt;const el=$('dashDay'),prior=el.value,days=[...new Set([...matches.map(m=>m.match_date),...all.map(r=>r.day)].filter(Boolean))].sort();if([...el.options].map(o=>o.value).join('|')!==['',...days].join('|')){el.replaceChildren(new Option('All dates',''),...days.map(d=>new Option(d,d)));el.value=days.includes(prior)?prior:'';}render();};
+ window.renderTTRDashboard=(input)=>{all=A.normalizeReviews(input.reviews,input.matches,input.officials,input.players,input.types,input.entries||[]);matches=input.matches;loadedAt=input.loadedAt;combined=A.normalizeCombinedAngles(input.combinedAngles||[],all,input.types.find(t=>Number(t.id)===4)?.label||'Service Toss Angle');combinedLoadedAt=input.combinedAnglesLoadedAt;combinedError=input.combinedAnglesError||'';const el=$('dashDay'),prior=el.value,days=[...new Set([...matches.map(m=>m.match_date),...all.map(r=>r.day)].filter(Boolean))].sort();if([...el.options].map(o=>o.value).join('|')!==['',...days].join('|')){el.replaceChildren(new Option('All dates',''),...days.map(d=>new Option(d,d)));el.value=days.includes(prior)?prior:'';}render();};
 
  const themeTabs=[...document.querySelectorAll('[data-dash-theme]')];
  function selectTheme(tab){
   activeTheme=tab;const d=themeDefs[tab];
   $('dashSliceRows').value=d.dimension;$('dashSliceCols').value=d.outcome;
   $('sliceChartMode').value='categorical';$('sliceChartRow').value=d.dimension;$('sliceChartSeries').value=d.outcome;
-  $('labGroup').value=tab==='aspect'?'day':d.dimension;
+  $('labGroup').value=tab==='aspect'?'day':tab==='team'?'subjectTeam':tab==='player'?'subject':d.dimension;
   $('dashAspectFilter').value='';$('sliceChartAspect').value='';
   render();
  }
  themeTabs.forEach(b=>{b.addEventListener('click',()=>selectTheme(b.dataset.dashTheme));b.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const i=themeTabs.indexOf(b),j=e.key==='Home'?0:e.key==='End'?themeTabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+themeTabs.length)%themeTabs.length;selectTheme(themeTabs[j].dataset.dashTheme);themeTabs[j].focus();});});
  $('dashThemeEntity').addEventListener('change',()=>{themeSelections[activeTheme]=$('dashThemeEntity').value;render();});
- ['dashDay','dashTable','dashTarget'].forEach(id=>$(id).addEventListener('change',render));
+ ['dashDay','dashTable','dashTarget','dashAngleSource'].forEach(id=>$(id).addEventListener('change',render));
 })();

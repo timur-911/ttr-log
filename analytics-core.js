@@ -38,7 +38,7 @@
   external:r=>({successful:'Successful',unsuccessful:'Unsuccessful',inconclusive:'Inconclusive'}[r.outcome]||'Unknown'),
   internal:r=>r.challenge_target!=='official'?'Not applicable':r.outcome==='successful'?'Wrong':r.outcome==='unsuccessful'?'Correct':r.outcome==='inconclusive'?'Inconclusive':'Unknown',
   target:r=>r.challenge_target==='official'?'P2U':r.challenge_target==='opponent'?'P2P':'Unknown',
-  challenger:r=>r.challengerName,subject:r=>r.subjectName,team:r=>r.challengerTeam||'Unknown team',
+  challenger:r=>r.challengerName,subject:r=>r.subjectName,team:r=>r.challengerTeam||'Unknown team',subjectTeam:r=>r.subjectTeam||'Unknown team',
   official:r=>r.challenge_target==='opponent'?'Not applicable (P2P)':r.callerName||'Unknown calling official',
   discipline:r=>r.discipline||'Not recorded',aspect:r=>r.aspect
  };
@@ -61,7 +61,8 @@
   const d=measures[id];
   return rows.filter(r=>Number(r.challenge_type_id)===d.type&&(!d.aspect||r.visibility_aspect===d.aspect));
  }
- function observations(rows,id){return measureRows(rows,id).filter(r=>r.conclusive&&Number.isFinite(r[id])).map(r=>({...r,value:r[id]}));}
+ function observations(rows,id){return measureRows(rows,id).filter(r=>(r.conclusive||(id==='angle'&&r.measurementConfirmed))&&r.outcome!=='inconclusive'&&Number.isFinite(r[id])).map(r=>({...r,value:r[id]}));}
+ function normalizeCombinedAngles(rows,native,angleLabel){const byId=new Map(native.map(r=>[String(r.id),r]));return rows.filter(r=>r.measured_angle!=null&&Number.isFinite(Number(r.measured_angle))&&Number(r.measured_angle)>=0&&Number(r.measured_angle)<=180&&r.challenge_outcome!=='inconclusive').map(r=>{const n=byId.get(String(r.review_id));const outcome=r.challenge_outcome||null;return {...n,id:r.observation_key,challenge_type_id:4,aspect:angleLabel,service:true,angle:Number(r.measured_angle),measurementConfirmed:true,conclusive:['successful','unsuccessful'].includes(outcome),outcome,day:r.match_date||'',table:r.table_number??null,challenge_target:r.challenge_target,callerName:r.calling_official||'',calling_official:r.calling_role,challengerName:r.challenger_name||'Unknown player',challengerTeam:n?.challengerTeam||'',subjectName:r.server_player_name||'Unknown player',subjectTeam:r.server_team_code||'',discipline:r.discipline,source:r.data_source,playerLink:r.player_link_status,sourceCell:r.source_cell};});}
  function quantile(sorted,p){if(!sorted.length)return null;const i=(sorted.length-1)*p,l=Math.floor(i),h=Math.ceil(i);return sorted[l]+(sorted[h]-sorted[l])*(i-l);}
  function describe(obs,id){
   const d=measures[id],v=obs.map(r=>r.value).sort((a,b)=>a-b),n=v.length;
@@ -119,5 +120,5 @@
   const scoped=thematicRows(rows,tab);
   return group(scoped.rows,dimensions[scoped.dim]).sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label));
  }
- root.TTRAnalytics={normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups,sliceChartData,thematicRows,thematicGroups};
+ root.TTRAnalytics={normalizeCombinedAngles,normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups,sliceChartData,thematicRows,thematicGroups};
 })(typeof window!=='undefined'?window:globalThis);
