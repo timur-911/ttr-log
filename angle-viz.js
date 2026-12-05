@@ -115,7 +115,6 @@ function draw(){
  svg.append('text').attr('x',x-8).attr('y',32).attr('text-anchor','end').attr('class','angle-label').text('Vertical');
  svg.append('text').attr('x',250).attr('y',69).attr('fill','#e9c46a').attr('font-size',12).text('Legal limit');
  svg.append('circle').attr('cx',x).attr('cy',y).attr('r',4).attr('fill','#eef3f8');
- svg.append('text').attr('x',x-9).attr('y',y+4).attr('text-anchor','end').attr('class','angle-label').text('Origin');
  // Distinct radial endpoints for close or identical angles, without altering angle.
  const used=[];const plotted=data.map(d=>{let lane=0;while(used.some(p=>p.lane===lane&&Math.abs(p.angle-d.angle)<1.35))lane++;used.push({lane,angle:d.angle});return {...d,r:R-9-(lane%18)*12};});
  const layer=svg.append('g'),buttons=new Map(),groups=new Map(),byId=new Map(plotted.map(d=>[d.id,d]));

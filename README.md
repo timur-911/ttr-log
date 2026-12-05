@@ -164,3 +164,6 @@ Inline horizontal data bars alongside count and percentage values in comparative
 
 ## Schedule importer v0.5.3
 Supports the Day 8 portrait single-table schedule (06 Dec 2026), whose banner/date is raster-only. Validates all five exact final-day times, stages, team pairs and qualifiers before preview, reads U/AU only from Table 1 and excludes Reserve/Call Area. Uses existing slots; no inserts or schema changes for Day 8.
+
+## v0.7.30
+Removed the Origin text label from the Service Toss Angle geometric diagram. Geometry and measurements are unchanged.
