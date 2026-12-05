@@ -134,3 +134,6 @@ Challenger options are restricted to players from the current team match and sel
 
 ## v0.7.20
 Shared journal displays Calling official immediately after the AU column: U or AU from the recorded call, dash for P2P, Unknown for missing or unrecognized official call roles. No inferred roles or historical data changes.
+
+## v0.7.21
+Shared journal Calling official column displays P2P instead of a dash for player-to-player challenges.
