@@ -122,3 +122,6 @@ Fault angle range selector is always visible, including default geometric and To
 
 ## Day 7 schedule importer
 Supports two time columns (T1 and T2/T3), placement stage labels and TBD teams. Existing T1/T2 slots are matched in chronological order only when daily slot counts match; changed times are previewed and protected against existing TTR records. TBD preserves any already known teams. Preview and confirm before database update. Only T1/T2 imported as before.
+
+## Day 7 missing slot fix (schedule importer v0.5.2)
+The initial general schedule contains 9 T1/T2 matches on 5 December, while the actual PDF contains 10. The missing 14:00 T1 FRA/TPE slot is now previewed as Create new slot; session 13 verified against existing T2 14:00. All other rows match exact date/table/time; no positional reassignment, deletion or arbitrary slot insertion. Admin confirmation required. Repeat import matches the newly created slot instead of inserting again. Existing RLS and unique slot constraint apply.
