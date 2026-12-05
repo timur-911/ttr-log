@@ -161,3 +161,6 @@ Four top-level Operational Dashboard tabs: Umpire, Aspect (default), Team, Playe
 
 ## v0.7.29 — Analytics Observatory v0.4.1
 Inline horizontal data bars alongside count and percentage values in comparative Dashboard tables, including selected slice summary, aspect cross-tabs, daily stats, umpire/player summaries and Service Lab count columns. Counts share one maximum per table (excluding explicit grand totals); percentages use 0–100%. Correct/successful/legal green, wrong/unsuccessful/fault red, inconclusive gray, P2P gold, other counts blue. Missing values, raw measurement statistics and observation journals are not decorated. No data or schema changes.
+
+## Schedule importer v0.5.3
+Supports the Day 8 portrait single-table schedule (06 Dec 2026), whose banner/date is raster-only. Validates all five exact final-day times, stages, team pairs and qualifiers before preview, reads U/AU only from Table 1 and excludes Reserve/Call Area. Uses existing slots; no inserts or schema changes for Day 8.

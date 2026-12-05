@@ -7,6 +7,29 @@ function parseSchedulePages(pages, officialList, teamList) {
   for(const page of pages){
     const items=page.items.filter(i=>i.str.trim()).map(i=>({s:i.str,x:i.transform[4]*841.68/page.width,y:(page.height-i.transform[5])*595.2/page.height}));
     const lines=(a)=>{let rows=[];for(const i of [...a].sort((a,b)=>a.y-b.y)){let r=rows.find(r=>Math.abs(r.y-i.y)<3);if(!r){r={y:i.y,items:[]};rows.push(r);}r.items.push(i);}return rows.map(r=>({y:r.y,s:r.items.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ').replace(/\s+/g,' ').trim()}));};
+    // Day 8 portrait PDF: the date is not in the text layer (banner is raster).
+    // Accept only the exact five final-day slots, and validate all teams and officials.
+    const singleFinal=items.some(i=>norm(i.s)==='TABLE 1')&&items.some(i=>norm(i.s)==='RESERVE/CALL AREA')&&!items.some(i=>/^TABLE [2-4]$/.test(norm(i.s)));
+    if(singleFinal){
+      const d='2026-12-06';
+      if(date&&date!==d)throw Error('Import one competition day at a time.');date=d;
+      const times=lines(items.filter(i=>i.x<130&&i.y>140&&i.y<510)).filter(r=>/^\d{1,2}:\d{2}$/.test(r.s));
+      const quals=lines(items.filter(i=>i.x>=130&&i.x<250&&i.y>140&&i.y<510));
+      const rr=lines(items.filter(i=>i.x>=250&&i.x<545&&i.y>140&&i.y<510));
+      const expected=[['09:30','9/10','SVK','CRO','NB'],['11:30','5/6','FRA','RUS','FB'],['13:30','3/4','GER','KOR','FB'],['18:00','7/8','TPE','HKG','NB'],['20:00','F','CHN','JPN','NB']];
+      if(times.length!==expected.length)throw Error('Unsupported single-table final-day schedule.');
+      const lookup=r=>{if(!r)throw Error('Missing official');const s=norm(r.s).replace(/^\d+\s*/, '');const found=officialList.filter(o=>norm(o.name+' '+o.association_code)===s);if(found.length!==1)throw Error('Unknown or ambiguous official: '+r.s);return found[0].id;};
+      for(const [time,stage,a,b,q] of expected){
+        const t=times.find(x=>x.s===time),j=rr.findIndex(x=>norm(x.s)===stage+' '+a+' / '+b);
+        if(!t||j<0||t.y-rr[j].y<10||t.y-rr[j].y>40||!codes.has(a)||!codes.has(b))throw Error('Cannot verify final-day match '+time);
+        const u=rr[j+1],au=rr[j+2];
+        if(!u||!au||Math.abs(u.y-t.y)>10||au.y-u.y<10||au.y-u.y>35)throw Error('Missing officials for '+time);
+        const uid=lookup(u),aid=lookup(au),qual=quals.find(x=>Math.abs(x.y-t.y)<8)?.s||'';
+        if(uid===aid||(q==='NB'?!/not before/i.test(qual):!/followed by/i.test(qual)))throw Error('Invalid crew or qualifier for '+time);
+        result.push({match_date:d,scheduled_time:time,table_number:1,stage:stage==='F'?'Final':stage,team_a:a,team_b:b,umpire_id:uid,assistant_umpire_id:aid,time_qualifier:q});
+      }
+      continue;
+    }
     const footer=norm(lines(items.filter(i=>i.y>510)).map(r=>r.s).join(' '));
     const dm=footer.match(/\b(\d{1,2})\s+(NOVEMBER|DECEMBER)\s+2026\b/);
     if(!dm)throw Error('Could not identify schedule date in PDF footer.');
