@@ -125,3 +125,6 @@ Supports two time columns (T1 and T2/T3), placement stage labels and TBD teams. 
 
 ## Day 7 missing slot fix (schedule importer v0.5.2)
 The initial general schedule contains 9 T1/T2 matches on 5 December, while the actual PDF contains 10. The missing 14:00 T1 FRA/TPE slot is now previewed as Create new slot; session 13 verified against existing T2 14:00. All other rows match exact date/table/time; no positional reassignment, deletion or arbitrary slot insertion. Admin confirmation required. Repeat import matches the newly created slot instead of inserting again. Existing RLS and unique slot constraint apply.
+
+## v0.7.18
+Removed the orange 30° reference line from Adjusted Mean Fault angle; retained the blue pooled-mean reference and all calculations. Other views unchanged.
