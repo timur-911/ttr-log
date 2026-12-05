@@ -21,3 +21,6 @@ Reconcile Supabase versus Report snapshots by stable case identifiers before mer
 
 ## Outcome correction v0.7.24
 P2P Service angle legal (decision 41) is Unsuccessful. Historical Supabase rows require upgrade-v0.7.24.sql; generated report categories and outcome-based dashboard metrics follow the corrected rows. P2P angle fault and other aspects are unchanged pending separate rule decisions. Google Sheets records are not modified by this migration.
+
+## Outcome correction v0.7.25
+P2P legal decisions 31 (height), 41 (angle), 51 (hidden) are Unsuccessful; SQL upgrade-v0.7.25.sql corrects existing rows, including earlier angle correction. Both hidden measurement aspects covered. Other outcome rules and Sheets unchanged.

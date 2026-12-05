@@ -146,3 +146,6 @@ New Dashboard tab: read-only Operational Dashboard backed by existing authentica
 
 ## v0.7.24
 P2P Service angle legal (decision 41) now automatically sets Challenge outcome to Unsuccessful after a valid measurement, including editing existing records. Official-target, fault and inconclusive rules remain unchanged. Run upgrade-v0.7.24.sql in Supabase SQL Editor to correct historical P2P legal records; the generated report category updates automatically. No schema migration required. Refresh both observers after deploying and applying SQL. The complementary P2P angle fault rule is not changed in this narrowly scoped release.
+
+## v0.7.25
+P2P legal Service toss height (31), angle (41) and Service hidden (51) set Unsuccessful after valid measurement. Hidden applies to both Minimum and Strike visibility aspects. Official-target, fault and inconclusive logic unchanged. Run upgrade-v0.7.25.sql to correct historical records across all three aspects (supersedes v0.7.24 data correction; safe to repeat). No schema change. Generated report categories follow corrected outcomes.

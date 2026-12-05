@@ -87,7 +87,7 @@ function tossOutcome(challengeType,decision,raw,target='official'){
  if(!decision)return '';
  const n=tossValue(raw,rule);
  if(n===null)return '';
- if(challengeType===4&&target==='opponent'&&Number(decision.id)===41)return 'unsuccessful';
+ if(target==='opponent'&&((challengeType===3&&Number(decision.id)===31)||(challengeType===4&&Number(decision.id)===41)))return 'unsuccessful';
  return (challengeType===3?n>=16:n<=30)?'successful':'unsuccessful';
 }
 function syncTossFields(){
@@ -109,19 +109,20 @@ for(const id of ['height','angle']){
  $(id).addEventListener('input',syncOutcome);
  $(id).addEventListener('blur',()=>{formatToss(id);syncOutcome();});
 }
-function automaticOutcome(challengeType,decision,aspect,raw,rule){
+function automaticOutcome(challengeType,decision,aspect,raw,rule,target='official'){
  if(decision?.inconclusive||/inconclusive/i.test(decision?.label||''))return 'inconclusive';
  if(challengeType!==5)return null;
  if(!decision||raw===''||raw==='.'||!validVisibility(raw))return '';
  const n=Number(raw);
  if(!Number.isFinite(n)||n<rule.min||n>rule.max)return '';
+ if(target==='opponent'&&Number(decision.id)===51)return 'unsuccessful';
  return (aspect==='minimum'?n!==0:n===100)?'successful':'unsuccessful';
 }
 function syncOutcome(){
  const el=$('outcome'),decision=decisions.find(x=>x.id===num('decision'));
  syncTossFields();
  const toss=tossRule(type,decision);
- const result=toss?tossOutcome(type,decision,v(toss.id),v('target')):automaticOutcome(type,decision,visibilityAspect(),v('visibility'),currentVisibilityRule());
+ const result=toss?tossOutcome(type,decision,v(toss.id),v('target')):automaticOutcome(type,decision,visibilityAspect(),v('visibility'),currentVisibilityRule(),v('target'));
  const wasAuto=el.disabled;
  el.disabled=result!==null;
  if(result!==null)el.value=result;
