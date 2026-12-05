@@ -131,3 +131,6 @@ Removed the orange 30° reference line from Adjusted Mean Fault angle; retained 
 
 ## v0.7.19
 Challenger options are restricted to players from the current team match and selected discipline: MS/MD male, WS/WD female, XD/Not recorded unrestricted by sex. Changing discipline preserves an eligible challenger, otherwise clears it and disables P2P until a new challenger is selected. P2P subject is likewise discipline-filtered and must belong to the opposing team. Editing restores the saved discipline before populating player options. Save validates eligibility; historical records are not automatically rewritten. Frontend only, no SQL migration.
+
+## v0.7.20
+Shared journal displays Calling official immediately after the AU column: U or AU from the recorded call, dash for P2P, Unknown for missing or unrecognized official call roles. No inferred roles or historical data changes.
