@@ -2,6 +2,8 @@
 // Text-layer parser for the Chengdu 2026 daily umpire schedule template.
 function parseSchedulePages(pages, officialList, teamList) {
   const norm=s=>s.normalize('NFKC').replace(/[‐‑–—]/g,'-').replace(/\s+/g,' ').trim().toUpperCase();
+  const officialKey=s=>norm(s).replace(/^\d+\s*/, '').replace(/\s+(SIN|SGP)$/, ' SIN');
+  const lookup=r=>{if(!r)throw Error('Missing official');const found=officialList.filter(o=>officialKey(o.name+' '+o.association_code)===officialKey(r.s));if(found.length!==1)throw Error('Unknown or ambiguous official: '+r.s);return found[0].id;};
   const codes=new Set(teamList.map(t=>t.code));
   const result=[]; let date=null;
   for(const page of pages){
@@ -18,7 +20,6 @@ function parseSchedulePages(pages, officialList, teamList) {
       const rr=lines(items.filter(i=>i.x>=250&&i.x<545&&i.y>140&&i.y<510));
       const expected=[['09:30','9/10','SVK','CRO','NB'],['11:30','5/6','FRA','RUS','FB'],['13:30','3/4','GER','KOR','FB'],['18:00','7/8','TPE','HKG','NB'],['20:00','F','CHN','JPN','NB']];
       if(times.length!==expected.length)throw Error('Unsupported single-table final-day schedule.');
-      const lookup=r=>{if(!r)throw Error('Missing official');const s=norm(r.s).replace(/^\d+\s*/, '');const found=officialList.filter(o=>norm(o.name+' '+o.association_code)===s);if(found.length!==1)throw Error('Unknown or ambiguous official: '+r.s);return found[0].id;};
       for(const [time,stage,a,b,q] of expected){
         const t=times.find(x=>x.s===time),j=rr.findIndex(x=>norm(x.s)===stage+' '+a+' / '+b);
         if(!t||j<0||t.y-rr[j].y<10||t.y-rr[j].y>40||!codes.has(a)||!codes.has(b))throw Error('Cannot verify final-day match '+time);
@@ -46,7 +47,6 @@ function parseSchedulePages(pages, officialList, teamList) {
       const times2=lines(items.filter(i=>i.x>=90&&i.x<135&&i.y>170&&i.y<515)).filter(r=>/^\d{1,2}:\d{2}$/.test(r.s));
       const qualifiers=lines(items.filter(i=>i.x>=135&&i.x<left&&i.y>170&&i.y<515));
       if(!times1.length||times1.length!==times2.length)throw Error('Incomplete split-start time columns.');
-      const lookup=r=>{if(!r)throw Error('Missing official');const name=norm(r.s).replace(/^\d+\s*/, '');const found=officialList.filter(o=>norm(o.name+' '+o.association_code)===name);if(found.length!==1)throw Error('Unknown or ambiguous official: '+r.s);return found[0].id;};
       const before=result.length;
       for(let table=1;table<=2;table++){
         const rr=lines(items.filter(i=>i.x>=left+(table-1)*pitch&&i.x<left+table*pitch&&i.y>170&&i.y<515));
@@ -88,7 +88,6 @@ function parseSchedulePages(pages, officialList, teamList) {
         const time=times.find(t=>t.y>rr[j].y&&t.y-rr[j].y<52);
         if(!time)throw Error('Cannot associate match with scheduled time: '+rr[j].s);
         if(!codes.has(pair[2])||!codes.has(pair[3])||pair[2]===pair[3])throw Error('Unknown or repeated team: '+rr[j].s);
-        const lookup=r=>{if(!r)throw Error('Missing official');const s=norm(r.s).replace(/^\d+\s*/, '');const found=officialList.filter(o=>norm(o.name+' '+o.association_code)===s);if(found.length!==1)throw Error('Unknown or ambiguous official: '+r.s);return found[0].id;};
         const u=rr[j+1],a=rr[j+2];if(!u||!a||u.y-rr[j].y>40||a.y-rr[j].y>70)throw Error('Missing officials for '+rr[j].s);
         const uid=lookup(u),aid=lookup(a);if(uid===aid)throw Error('Same U and AU');
         const q=qualifiers.find(r=>Math.abs(r.y-time.y)<6)?.s||'';

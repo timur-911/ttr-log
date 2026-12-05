@@ -173,3 +173,6 @@ Requires the previously installed Supabase login_log table, ttr_log_login() and 
 
 ## v0.7.32 — Combined angle analytics
 Statistics defaults to reconciled Supabase view `ttr_analytics_angle_observations`, all targets including unidentified target; original TTR Log, Google Report and uploaded CSV remain selectable. Original ray geometry and calling-official estimators unchanged. Dashboard angle measurement source affects Service Lab, measurement Slice Charts and angle service summary only. Operational challenge counts remain original. Combined angle geometry accepts measured values even with unknown challenge outcome, excludes explicit inconclusive. Subject player/team links from unique angle matches remain candidates. Specific date/table/target filters exclude observations without matching context; unknown context retained in all-scope. Refresh failures retain last successful combined data and display warning; no silent source substitution. No raw review writes.
+
+### Schedule importer v0.5.4
+Treat SIN and SGP as equivalent association codes for official matching in all supported schedule layouts. Full name and unique match remain required; database association codes remain unchanged. Tested both aliases, unrelated code rejection and ambiguity rejection.
