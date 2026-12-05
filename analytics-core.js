@@ -86,5 +86,28 @@
   const buckets=new Map();for(const r of obs){const k=dimensions[dim](r);if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(r);}
   return [...buckets].map(([label,rows])=>({label,...describe(rows,id)})).sort((a,b)=>dim==='day'||dim==='table'?a.label.localeCompare(b.label):b.n-a.n||a.label.localeCompare(b.label));
  }
- root.TTRAnalytics={normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups};
+
+ function sliceChartData(rows,config){
+  const {row='aspect',series='none',aspect='',measure='',metric='count',share=false}=config;
+  if(row===series&&series!=='none')return {error:'Choose different grouping and series dimensions.'};
+  const dims=[row,series];
+  const scoped=rows.filter(r=>(!aspect||r.aspect===aspect)&&(!dims.some(x=>x==='internal'||x==='official')||r.challenge_target==='official'));
+  const selected=measure?observations(scoped,measure):scoped;
+  const cells=new Map(),columns=new Set();
+  for(const r of selected){const a=dimensions[row](r),b=dimensions[series](r);if(!cells.has(a))cells.set(a,new Map());const c=cells.get(a);if(!c.has(b))c.set(b,[]);c.get(b).push(r);columns.add(b);}
+  const keys=[...columns].sort((a,b)=>a.localeCompare(b));
+  const value=rs=>{
+   if(!measure)return metric==='count'?rs.length:null;
+   const s=describe(rs,measure);
+   return metric==='count'?s.n:metric==='legal'?s.legal:metric==='fault'?s.fault:metric==='faultRate'?s.faultRate.pct:metric==='mean'?s.mean:metric==='median'?s.median:metric==='margin'?s.meanMargin:null;
+  };
+  const data=[...cells].map(([label,c])=>{
+   const values=keys.map(k=>{const rs=c.get(k)||[];return {value:value(rs),n:rs.length};});
+   const total=values.reduce((s,x)=>s+x.n,0),sum=values.reduce((s,x)=>s+(x.value??0),0);
+   if(share&&metric==='count')for(const x of values)x.value=total?100*x.n/total:0;
+   return {label,values,total,sum};
+  }).sort((a,b)=>row==='day'||row==='table'?a.label.localeCompare(b.label):b.total-a.total||a.label.localeCompare(b.label));
+  return {columns:keys,rows:data,total:selected.length,scoped:scoped.length,unit:share||metric==='faultRate'?'%':measure&&['mean','median','margin'].includes(metric)?measures[measure].unit:'',p2uOnly:dims.some(x=>x==='internal'||x==='official')};
+ }
+ root.TTRAnalytics={normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups,sliceChartData};
 })(typeof window!=='undefined'?window:globalThis);
