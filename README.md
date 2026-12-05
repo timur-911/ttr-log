@@ -149,3 +149,6 @@ P2P Service angle legal (decision 41) now automatically sets Challenge outcome t
 
 ## v0.7.25
 P2P legal Service toss height (31), angle (41) and Service hidden (51) set Unsuccessful after valid measurement. Hidden applies to both Minimum and Strike visibility aspects. Official-target, fault and inconclusive logic unchanged. Run upgrade-v0.7.25.sql to correct historical records across all three aspects (supersedes v0.7.24 data correction; safe to repeat). No schema change. Generated report categories follow corrected outcomes.
+
+## v0.7.26 — Analytics Observatory v0.2
+AS-01–08 Challenge Aspect Explorer: selectable row/column cross-tabs and aspect filter (date, table, external/internal outcome, P2U/P2P, challenger, subject, calling official, discipline). Internal outcome and calling official exclude P2P. AS-09–12 Service Lab: four separate measurement definitions, descriptive statistics, min/max quartile plot, threshold-aware range counts, grouped comparisons and observation-level table. Supabase only; visibility uses explicitly recorded minimum/strike aspect, excludes missing/invalid and nonconclusive values, notes auto-set endpoints. Existing Statistics unchanged. No SQL migration.

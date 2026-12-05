@@ -10,6 +10,35 @@
  function table(host,columns,data){
   $(host).innerHTML=data.length?'<table><thead><tr>'+columns.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+columns.map(c=>'<td>'+esc(typeof c[0]==='function'?c[0](r):r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p class="muted dash-empty">No observations in the selected scope.</p>';
  }
+
+ function renderAspectExplorer(rows){
+  const aspect=$('dashAspectFilter'),previous=aspect.value,values=[...new Set(all.map(r=>r.aspect))].sort();
+  if([...aspect.options].map(o=>o.value).join('|')!==['',...values].join('|')){aspect.replaceChildren(new Option('All aspects',''),...values.map(x=>new Option(x,x)));aspect.value=values.includes(previous)?previous:'';}
+  const row=$('dashSliceRows').value,col=$('dashSliceCols').value;
+  const t=A.crossTab(rows,row,col,aspect.value);
+  $('dashSliceNote').textContent=t.total+' reviews · '+([row,col].some(x=>['official','internal'].includes(x))?'P2U only; P2P excluded.':'All selected targets.')+' Counts, not rates.';
+  table('dashSliceTable',[['label',$('dashSliceRows').selectedOptions[0].textContent],...t.columns.map((c,i)=>[r=>r.values[i],c]),['total','Total']],[...t.rows,...(t.total?[{label:'Total',values:t.totals,total:t.total}]:[])]);
+ }
+ let scopedRows=[];
+ const fmt=v=>v===null?'—':Number(v).toFixed(2);
+ function renderServiceLab(rows){
+  const id=$('labMeasure').value,d=A.measures[id],source=A.measureRows(rows,id),obs=A.observations(rows,id),s=A.describe(obs,id);
+  const skipped=source.filter(r=>!r.conclusive).length,missing=source.filter(r=>r.conclusive&&!Number.isFinite(r[id])).length;
+  $('labScope').textContent=d.label+' · '+d.unit+' · '+s.n+' valid conclusive measurements · '+skipped+' non-conclusive/unknown outcome excluded · '+missing+' missing/invalid measurement(s). '+(id==='trajectory'?'Minimum visibility during trajectory; 0% = fault under current recording convention.':id==='strike'?'100% = legal under current recording convention.':id==='angle'?'Legal ≤ 30°.':'Legal ≥ 16 cm.');
+  const cards=[['Measured',s.n],['Legal',s.legal],['Fault',s.fault],['Fault share',percent(s.faultRate)],['Mean',fmt(s.mean)],['Median',fmt(s.median)],['Min',fmt(s.min)],['Max',fmt(s.max)],['Q1',fmt(s.q1)],['Q3',fmt(s.q3)],['Sample SD',fmt(s.sd)],['Mean signed legal margin',fmt(s.meanMargin)]];
+  $('labKpis').innerHTML=cards.map(([k,v])=>'<div class="dash-kpi"><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('');
+  const bins=A.distribution(obs,id),max=Math.max(1,...bins.map(x=>x.n));
+  $('labHistogram').innerHTML=bins.map(b=>'<div class="dash-aspect-row"><span>'+esc(b.label+' '+d.unit)+'</span><div class="lab-stack" title="Legal '+b.legal+'; fault '+b.fault+'"><i class="lab-legal" style="width:'+100*b.legal/max+'%"></i><i class="lab-fault" style="width:'+100*b.fault/max+'%"></i></div><b>'+b.n+'</b></div>').join('');
+  table('labBins',[['label','Range ('+d.unit+')'],['n','n'],['legal','Legal'],['fault','Fault'],['successful','Successful'],['unsuccessful','Unsuccessful']],bins);
+  const min=d.type===5?0:Math.min(0,s.min??0),maxV=d.type===5?100:Math.max(d.threshold*1.15,s.max??0,1),pos=v=>100*(v-min)/(maxV-min);
+  $('labBoxplot').innerHTML=s.n?'<div class="lab-boxplot" role="img" aria-label="'+esc('Min '+fmt(s.min)+', Q1 '+fmt(s.q1)+', median '+fmt(s.median)+', Q3 '+fmt(s.q3)+', max '+fmt(s.max))+'"><span class="lab-threshold" style="left:'+pos(d.threshold)+'%"></span><span class="lab-whisker" style="left:'+pos(s.min)+'%;width:'+(pos(s.max)-pos(s.min))+'%"></span><span class="lab-quartile" style="left:'+pos(s.q1)+'%;width:'+(pos(s.q3)-pos(s.q1))+'%"></span><span class="lab-median" style="left:'+pos(s.median)+'%"></span><span class="lab-dot" style="left:'+pos(s.min)+'%"></span><span class="lab-dot" style="left:'+pos(s.max)+'%"></span></div><div class="row between muted"><small>'+fmt(min)+' '+d.unit+'</small><small>Reference '+d.threshold+' '+d.unit+'</small><small>'+fmt(maxV)+' '+d.unit+'</small></div>':'<p class="muted">No valid conclusive measurements.</p>';
+  const dim=$('labGroup').value,groups=A.measureGroups(obs,id,dim);
+  table('labGroups',[['label',$('labGroup').selectedOptions[0].textContent],['n','n'],['legal','Legal'],['fault','Fault'],[r=>percent(r.faultRate),'Fault share'],[r=>fmt(r.min),'Min'],[r=>fmt(r.q1),'Q1'],[r=>fmt(r.median),'Median'],[r=>fmt(r.q3),'Q3'],[r=>fmt(r.max),'Max'],[r=>fmt(r.mean),'Mean'],[r=>fmt(r.sd),'Sample SD'],[r=>fmt(r.meanMargin),'Mean margin'],['successful','Successful'],['unsuccessful','Unsuccessful']],groups);
+  table('labObservations',[['day','Date'],['table','Table'],['challengerName','Challenger'],['subjectName','Subject player'],[r=>A.dimensions.official(r),'Calling official'],[r=>A.dimensions.target(r),'Target'],[r=>A.dimensions.discipline(r),'Discipline'],[r=>fmt(r.value),'Value ('+d.unit+')'],[r=>fmt(d.margin(r.value)),'Signed margin'],[r=>d.legal(r.value)?'Legal':'Fault','Measured class'],['outcome','Recorded outcome']],obs.slice().sort((a,b)=>a.value-b.value));
+ }
+ window.renderTTRResearch=rows=>{scopedRows=rows;renderAspectExplorer(rows);renderServiceLab(rows);};
+ ['dashAspectFilter','dashSliceRows','dashSliceCols'].forEach(id=>$(id).addEventListener('change',()=>renderAspectExplorer(scopedRows)));
+ ['labMeasure','labGroup'].forEach(id=>$(id).addEventListener('change',()=>renderServiceLab(scopedRows)));
  function render(){
   const filters={day:$('dashDay').value,table:$('dashTable').value,target:$('dashTarget').value},rows=A.filterRows(all,filters),m=A.metrics(rows);
   $('dashUpdated').textContent=loadedAt?'Supabase · Last successful refresh: '+loadedAt.toLocaleString('en-GB',{timeZone:'Asia/Shanghai',hourCycle:'h23'})+' (UTC+8)':'Supabase · Waiting for first successful load';
@@ -35,6 +64,7 @@
   table('dashPlayers',[['label','Challenger'],['total','Challenges'],['successful','Successful'],['unsuccessful','Unsuccessful'],['inconclusive','Inconclusive']],players);
   const recent=[...rows].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,10);
   table('dashRecent',[['day','Date'],['table','Table'],[r=>[r.teamA,r.teamB].filter(Boolean).join(' / '),'Match'],['challengerName','Challenger'],['aspect','Aspect'],[r=>r.challenge_target==='opponent'?'P2P':r.calling_official||'Unknown','Caller'],['outcome','Outcome']],recent);
+  window.renderTTRResearch(rows);
   const q=A.quality(rows),issues=q.reduce((s,x)=>s+x.count,0);
   $('dashQualityStatus').textContent=issues?issues+' flagged checks (may overlap)':'No issues detected by the current checks';
   $('dashQualityStatus').classList.toggle('error',issues>0);

@@ -13,7 +13,7 @@
    const caller=target==='official'&&r.calling_official==='U'?o.get(key(r.umpire_id)):target==='official'&&r.calling_official==='AU'?o.get(key(r.assistant_umpire_id)):null;
    const knownTarget=['official','opponent'].includes(target),conclusive=['successful','unsuccessful'].includes(outcome);
    const measured=(v,min,max)=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
-   return {...r,day:match?.match_date||'',table:match?.table_number??null,scheduledTime:match?.scheduled_time||'',teamA:match?.team_a||'',teamB:match?.team_b||'',aspect:type?.label||'Unknown challenge type',service:type?.service_related??serviceIds.has(Number(r.challenge_type_id)),callerName:caller?.name||'',callerId:caller?.id??null,challengerName:p.get(key(r.challenger_id))?.name||'Unknown player',knownTarget,conclusive,expectedCategory:outcome==='inconclusive'?'Inconclusive':knownTarget&&conclusive?(target==='official'?(outcome==='successful'?'U/AU call NOT correct':'U/AU call correct'):(outcome==='successful'?'Challenging opponent correct':'Challenging opponent NOT correct')):null,angle:measured(r.measured_angle,0,180),height:measured(r.measured_height,0,Infinity)};
+   return {...r,day:match?.match_date||'',table:match?.table_number??null,scheduledTime:match?.scheduled_time||'',teamA:match?.team_a||'',teamB:match?.team_b||'',aspect:type?.label||'Unknown challenge type',service:type?.service_related??serviceIds.has(Number(r.challenge_type_id)),callerName:caller?.name||'',callerId:caller?.id??null,challengerName:p.get(key(r.challenger_id))?.name||'Unknown player',subjectName:p.get(key(r.subject_player_id))?.name||'Unknown player',trajectory:measured(r.minimum_ball_visibility,0,100),strike:measured(r.ball_strike_visibility,0,100),knownTarget,conclusive,expectedCategory:outcome==='inconclusive'?'Inconclusive':knownTarget&&conclusive?(target==='official'?(outcome==='successful'?'U/AU call NOT correct':'U/AU call correct'):(outcome==='successful'?'Challenging opponent correct':'Challenging opponent NOT correct')):null,angle:measured(r.measured_angle,0,180),height:measured(r.measured_height,0,Infinity)};
   });
  }
  function filterRows(rows,filters={}){
@@ -31,5 +31,60 @@
  function quality(rows){
   return [{name:'Missing match context',count:rows.filter(r=>!r.day||r.table===null).length},{name:'Unknown challenge target',count:rows.filter(r=>!r.knownTarget).length},{name:'Unknown outcome',count:rows.filter(r=>!r.conclusive&&r.outcome!=='inconclusive').length},{name:'Missing calling official (U/AU)',count:rows.filter(r=>r.challenge_target==='official'&&!r.callerId).length},{name:'Report category mismatch',count:rows.filter(r=>r.expectedCategory!==null&&r.expectedCategory!==r.report_category).length},{name:'Conclusive angle review without valid measurement',count:rows.filter(r=>Number(r.challenge_type_id)===4&&r.conclusive&&r.angle===null).length},{name:'Conclusive height review without valid measurement',count:rows.filter(r=>Number(r.challenge_type_id)===3&&r.conclusive&&r.height===null).length}];
  }
- root.TTRAnalytics={normalizeReviews,filterRows,metrics,group,quality};
+
+ // AS-01–08: cross-tabulation of categorical review data.
+ const dimensions={
+  none:r=>'All observations',day:r=>r.day||'Unknown date',table:r=>r.table==null?'Unknown table':'Table '+r.table,
+  external:r=>({successful:'Successful',unsuccessful:'Unsuccessful',inconclusive:'Inconclusive'}[r.outcome]||'Unknown'),
+  internal:r=>r.challenge_target!=='official'?'Not applicable':r.outcome==='successful'?'Wrong':r.outcome==='unsuccessful'?'Correct':r.outcome==='inconclusive'?'Inconclusive':'Unknown',
+  target:r=>r.challenge_target==='official'?'P2U':r.challenge_target==='opponent'?'P2P':'Unknown',
+  challenger:r=>r.challengerName,subject:r=>r.subjectName,
+  official:r=>r.challenge_target==='opponent'?'Not applicable (P2P)':r.callerName||'Unknown calling official',
+  discipline:r=>r.discipline||'Not recorded',aspect:r=>r.aspect
+ };
+ function crossTab(rows,rowDim,colDim,aspect=''){
+  const scoped=rows.filter(r=>(!aspect||r.aspect===aspect)&&(![rowDim,colDim].includes('internal')||r.challenge_target==='official')&&(![rowDim,colDim].includes('official')||r.challenge_target==='official'));
+  const rowKey=dimensions[rowDim],colKey=dimensions[colDim];
+  const buckets=new Map(),cols=new Map();
+  for(const r of scoped){const x=rowKey(r),y=colKey(r);if(!buckets.has(x))buckets.set(x,new Map());const b=buckets.get(x);b.set(y,(b.get(y)||0)+1);cols.set(y,(cols.get(y)||0)+1);}
+  const columns=[...cols.keys()].sort((a,b)=>a.localeCompare(b));
+  return {columns,rows:[...buckets].map(([label,b])=>({label,values:columns.map(c=>b.get(c)||0),total:[...b.values()].reduce((s,n)=>s+n,0)})).sort((a,b)=>rowDim==='day'||rowDim==='table'?a.label.localeCompare(b.label):b.total-a.total||a.label.localeCompare(b.label)),totals:columns.map(c=>cols.get(c)),total:scoped.length};
+ }
+ // AS-09–12: independently measured service parameters; never pool visibility aspects.
+ const measures={
+  angle:{label:'Service Toss Angle',unit:'°',type:4,threshold:30,legal:v=>v<=30,margin:v=>30-v,bands:[0,20,25,30,32,35,40,45,60,90,180]},
+  height:{label:'Service Toss Height',unit:'cm',type:3,threshold:16,legal:v=>v>=16,margin:v=>v-16,bands:[0,10,12,14,15,16,17,18,20,25,30,40,60,100]},
+  trajectory:{label:'Ball Trajectory Visibility',unit:'%',type:5,aspect:'minimum',threshold:0,legal:v=>v>0,margin:v=>v,bands:[0,10,25,50,75,90,100]},
+  strike:{label:'Ball Strike Visibility',unit:'%',type:5,aspect:'strike',threshold:100,legal:v=>v===100,margin:v=>v-100,bands:[0,10,25,50,75,90,100]}
+ };
+ function measureRows(rows,id){
+  const d=measures[id];
+  return rows.filter(r=>Number(r.challenge_type_id)===d.type&&(!d.aspect||r.visibility_aspect===d.aspect));
+ }
+ function observations(rows,id){return measureRows(rows,id).filter(r=>r.conclusive&&Number.isFinite(r[id])).map(r=>({...r,value:r[id]}));}
+ function quantile(sorted,p){if(!sorted.length)return null;const i=(sorted.length-1)*p,l=Math.floor(i),h=Math.ceil(i);return sorted[l]+(sorted[h]-sorted[l])*(i-l);}
+ function describe(obs,id){
+  const d=measures[id],v=obs.map(r=>r.value).sort((a,b)=>a-b),n=v.length;
+  const mean=n?v.reduce((s,x)=>s+x,0)/n:null;
+  const legal=v.filter(d.legal).length;
+  return {n,min:n?v[0]:null,max:n?v[n-1]:null,mean,median:quantile(v,.5),q1:quantile(v,.25),q3:quantile(v,.75),sd:n>1?Math.sqrt(v.reduce((s,x)=>s+(x-mean)**2,0)/(n-1)):null,legal,fault:n-legal,faultRate:ratio(n-legal,n),meanMargin:n?v.reduce((s,x)=>s+d.margin(x),0)/n:null,successful:obs.filter(r=>r.outcome==='successful').length,unsuccessful:obs.filter(r=>r.outcome==='unsuccessful').length};
+ }
+ function distribution(obs,id){
+  const d=measures[id],edges=d.bands,rows=[];
+  // Explicit singleton boundary for legal thresholds; all other intervals open-left, closed-right.
+  // Height 16 is legal, trajectory 0 is fault, strike 100 is legal, angle 30 is legal.
+  const singleton=new Set([0,d.threshold]);
+  const add=(label,values)=>rows.push({label,n:values.length,legal:values.filter(r=>d.legal(r.value)).length,fault:values.filter(r=>!d.legal(r.value)).length,successful:values.filter(r=>r.outcome==='successful').length,unsuccessful:values.filter(r=>r.outcome==='unsuccessful').length});
+  for(let i=0;i<edges.length;i++){
+   const lo=edges[i];if(singleton.has(lo))add('= '+lo,obs.filter(r=>r.value===lo));
+   if(i+1<edges.length){const hi=edges[i+1],closed=!singleton.has(hi);add('('+lo+', '+hi+(closed?']':')'),obs.filter(r=>r.value>lo&&(closed?r.value<=hi:r.value<hi)));}
+  }
+  const last=edges[edges.length-1];add('> '+last,obs.filter(r=>r.value>last));
+  return rows;
+ }
+ function measureGroups(obs,id,dim){
+  const buckets=new Map();for(const r of obs){const k=dimensions[dim](r);if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(r);}
+  return [...buckets].map(([label,rows])=>({label,...describe(rows,id)})).sort((a,b)=>dim==='day'||dim==='table'?a.label.localeCompare(b.label):b.n-a.n||a.label.localeCompare(b.label));
+ }
+ root.TTRAnalytics={normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups};
 })(typeof window!=='undefined'?window:globalThis);
