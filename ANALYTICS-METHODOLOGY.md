@@ -35,3 +35,6 @@ Chart cells group by two distinct dimensions, optionally filter one categorical 
 
 ## v0.4 — Thematic dashboard
 Umpire = recorded calling U/AU, official-target only. Aspect = challenge type. Team = competition_entries.team_code for challenger_id; each review counted once, missing team flagged as Unknown team. Player = challenger; subject player remains a distinct chart dimension. Entity filter applies across thematic page in addition to shared date/table/target. Umpire with P2P global filter intentionally has no observations. Success rate for team/player/aspect = successful / (successful + unsuccessful); Umpire correct rate = unsuccessful official challenge / conclusive official challenges. No exposure denominator or competence ranking. Team roster membership is competition-specific. Default tab Aspect.
+
+## Inline table bars v0.4.1
+Count bars use a single maximum across comparable count cells within each rendered table; the explicit cross-tab grand total is excluded. Rate bars always use 0–100%. Zero has an empty track, missing rates have no bar. Colors encode the column's recorded outcome or count category; not independent estimates of competence. Bars do not alter numeric values.

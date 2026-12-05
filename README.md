@@ -158,3 +158,6 @@ Service Lab detailed quartiles collapsed by default: Q1/Q3/IQR/sample SD, observ
 
 ## v0.7.28 — Analytics Observatory v0.4
 Four top-level Operational Dashboard tabs: Umpire, Aspect (default), Team, Player. Shared date/table/target filters retained; each tab has a remembered entity filter, thematic summary, aspect matrix (except Aspect), and themed defaults for Slice Charts, cross-tabs and Service Lab. Umpire is P2U only, attributed to calling official; Team derives challenger team from competition_entries, not match team A/B or player name. Player groups by challenger. Related sections shown per theme; common daily, recent, quality and methodology retained. No database writes or migration.
+
+## v0.7.29 — Analytics Observatory v0.4.1
+Inline horizontal data bars alongside count and percentage values in comparative Dashboard tables, including selected slice summary, aspect cross-tabs, daily stats, umpire/player summaries and Service Lab count columns. Counts share one maximum per table (excluding explicit grand totals); percentages use 0–100%. Correct/successful/legal green, wrong/unsuccessful/fault red, inconclusive gray, P2P gold, other counts blue. Missing values, raw measurement statistics and observation journals are not decorated. No data or schema changes.

@@ -9,8 +9,42 @@
  let all=[],matches=[],loadedAt=null,activeTheme='aspect';
  const themeSelections={umpire:'',aspect:'',team:'',player:''};
  const themeDefs={umpire:{label:'Umpire',dimension:'official',entity:'Calling official',outcome:'internal'},aspect:{label:'Aspect',dimension:'aspect',entity:'Challenge aspect',outcome:'external'},team:{label:'Team',dimension:'team',entity:'Challenger team',outcome:'external'},player:{label:'Player',dimension:'challenger',entity:'Challenger',outcome:'external'}};
+
+ const barTables=new Set(['dashThemeSummary','dashThemeAspects','dashSliceTable','dashDaily','dashAspects','dashOfficials','dashP2P','dashPlayers','labBins','labGroups','labQuartileGroups','dashQuality']);
+ const countKeys=new Set(['total','official','p2p','officialConfirmed','officialOverturned','p2pCorrect','p2pIncorrect','successful','unsuccessful','inconclusive','n','legal','fault','count']);
+ function barKind(host,col,i){
+  if(!barTables.has(host)||i===0)return null;
+  const [key,label]=col;
+  if(typeof key==='string'&&countKeys.has(key))return 'count';
+  if(['dashThemeAspects','dashSliceTable'].includes(host)&&typeof key==='function')return 'count';
+  if(typeof key==='function'&&/^(?:Correct \/ conclusive|Confirmed \/ conclusive|Successful \/ conclusive|U\/AU confirmed|P2P successful|Success rate|Fault share)$/.test(label))return 'rate';
+  return null;
+ }
+ function barColor(key,label){
+  if(/^(?:officialConfirmed|p2pCorrect|successful|legal)$/.test(key)||/^(?:Correct|Confirmed|Successful|Legal|Correct \/ conclusive|Confirmed \/ conclusive|Successful \/ conclusive|U\/AU confirmed|P2P successful|Success rate)$/.test(label))return 'positive';
+  if(/^(?:officialOverturned|p2pIncorrect|unsuccessful|fault)$/.test(key)||/^(?:Wrong|Overturned|Unsuccessful|Fault|Fault share)$/.test(label))return 'negative';
+  if(key==='inconclusive'||label==='Inconclusive')return 'neutral';
+  if(key==='p2p'||label==='P2P')return 'p2p';
+  return 'default';
+ }
+ function barValue(value,kind){
+  if(kind==='count')return typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
+  if(kind==='rate'){const match=String(value).match(/^(\d+(?:\.\d+)?)%/);return match&&Number(match[1])<=100?Number(match[1]):null;}
+  return null;
+ }
  function table(host,columns,data){
-  $(host).innerHTML=data.length?'<table><thead><tr>'+columns.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+columns.map(c=>'<td>'+esc(typeof c[0]==='function'?c[0](r):r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p class="muted dash-empty">No observations in the selected scope.</p>';
+  if(!data.length){$(host).innerHTML='<p class="muted dash-empty">No observations in the selected scope.</p>';return;}
+  const kinds=columns.map((c,i)=>barKind(host,c,i));
+  const cells=data.map(r=>columns.map(c=>typeof c[0]==='function'?c[0](r):r[c[0]]));
+  // Exclude the explicit cross-tab grand-total row from the shared count scale.
+  const isTotal=(r,i)=>host==='dashSliceTable'&&i===data.length-1&&r.label==='Total';
+  const max=Math.max(1,...cells.flatMap((row,i)=>isTotal(data[i],i)?[]:row.map((v,j)=>kinds[j]==='count'?barValue(v,'count')??0:0)));
+  $(host).innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+cells.map((row,i)=>'<tr'+(isTotal(data[i],i)?' class="dash-total-row"':'')+'>'+row.map((v,j)=>{
+   const kind=kinds[j],n=barValue(v,kind);
+   if(n===null||isTotal(data[i],i))return '<td>'+esc(v)+'</td>';
+   const scale=kind==='rate'?100:max,width=100*n/scale,color=barColor(columns[j][0],columns[j][1]);
+   return '<td><div class="dash-cell-bar"><span class="dash-cell-value">'+esc(v)+'</span><span class="dash-cell-track" aria-hidden="true" title="'+esc('Scale: 0–'+scale+(kind==='rate'?'%':''))+'"><i class="dash-cell-fill '+color+'" style="width:'+width+'%"></i></span></div></td>';
+  }).join('')+'</tr>').join('')+'</tbody></table>'+(kinds.some(Boolean)?'<p class="dash-bar-note muted">Bars: counts share a 0–'+max+' scale in this table; rates use 0–100%. Grand totals excluded from count scale.</p>':'');
  }
 
  function renderAspectExplorer(rows){
