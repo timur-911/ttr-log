@@ -119,3 +119,6 @@ Mean Fault angle range plot now uses a continuous gold dashed pooled-mean line a
 
 ## v0.7.17
 Fault angle range selector is always visible, including default geometric and Total challenges views. Selecting a specific band filters all views and KPI counts to its Fault observations, and temporarily disables the geometric Legal/Fault range selector to avoid conflicting filters. All Fault angles restores the original view scope (including Legal observations where applicable). Existing mean reference and P2P logic retained.
+
+## Day 7 schedule importer
+Supports two time columns (T1 and T2/T3), placement stage labels and TBD teams. Existing T1/T2 slots are matched in chronological order only when daily slot counts match; changed times are previewed and protected against existing TTR records. TBD preserves any already known teams. Preview and confirm before database update. Only T1/T2 imported as before.
