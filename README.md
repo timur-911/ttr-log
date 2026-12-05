@@ -137,3 +137,6 @@ Shared journal displays Calling official immediately after the AU column: U or A
 
 ## v0.7.21
 Shared journal Calling official column displays P2P instead of a dash for player-to-player challenges.
+
+## v0.7.22
+Service Toss Angle displays the last successful data refresh for the selected source above the KPIs, in Chengdu time (UTC+8), with seconds. Google Sheets uses successful CSV retrieval/parse time; live TTR Log uses successful database review retrieval time passed from loadReviews, not chart render time; CSV uses successful import time. Bundled snapshot shows its known date without fabricating a time. Failed refreshes and filter changes do not advance timestamps. These are retrieval/import times, not external source edit times.
