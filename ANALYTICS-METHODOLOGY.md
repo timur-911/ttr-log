@@ -18,3 +18,6 @@ Rates with zero denominator are unavailable. The decision rates reflect recorded
 
 ## Next iterations
 Reconcile Supabase versus Report snapshots by stable case identifiers before merging. Extend teams, assignments and exposure, service visibility, confidence intervals, threshold analysis, and cross-filtering. Separate source adapters and metric tests before Observable Framework migration. Research Observatory follows operational validation.
+
+## Outcome correction v0.7.24
+P2P Service angle legal (decision 41) is Unsuccessful. Historical Supabase rows require upgrade-v0.7.24.sql; generated report categories and outcome-based dashboard metrics follow the corrected rows. P2P angle fault and other aspects are unchanged pending separate rule decisions. Google Sheets records are not modified by this migration.

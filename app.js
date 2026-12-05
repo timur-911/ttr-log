@@ -80,13 +80,14 @@ function tossValue(raw,rule){
  const n=Number(raw);
  return Number.isFinite(n)&&n>=rule.min&&n<=rule.max?n:null;
 }
-function tossOutcome(challengeType,decision,raw){
+function tossOutcome(challengeType,decision,raw,target='official'){
  if(isInconclusiveDecision(decision))return 'inconclusive';
  const rule=tossRule(challengeType,decision);
  if(!rule)return null;
  if(!decision)return '';
  const n=tossValue(raw,rule);
  if(n===null)return '';
+ if(challengeType===4&&target==='opponent'&&Number(decision.id)===41)return 'unsuccessful';
  return (challengeType===3?n>=16:n<=30)?'successful':'unsuccessful';
 }
 function syncTossFields(){
@@ -120,7 +121,7 @@ function syncOutcome(){
  const el=$('outcome'),decision=decisions.find(x=>x.id===num('decision'));
  syncTossFields();
  const toss=tossRule(type,decision);
- const result=toss?tossOutcome(type,decision,v(toss.id)):automaticOutcome(type,decision,visibilityAspect(),v('visibility'),currentVisibilityRule());
+ const result=toss?tossOutcome(type,decision,v(toss.id),v('target')):automaticOutcome(type,decision,visibilityAspect(),v('visibility'),currentVisibilityRule());
  const wasAuto=el.disabled;
  el.disabled=result!==null;
  if(result!==null)el.value=result;
