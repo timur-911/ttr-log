@@ -6,7 +6,9 @@
  const percent=r=>r.pct===null?'—':r.pct.toFixed(1)+'%';
  const rate=r=>r.pct===null?'—':percent(r)+' ('+r.n+'/'+r.d+')';
  const number=x=>x===null?'—':String(x);
- let all=[],matches=[],loadedAt=null;
+ let all=[],matches=[],loadedAt=null,activeTheme='aspect';
+ const themeSelections={umpire:'',aspect:'',team:'',player:''};
+ const themeDefs={umpire:{label:'Umpire',dimension:'official',entity:'Calling official',outcome:'internal'},aspect:{label:'Aspect',dimension:'aspect',entity:'Challenge aspect',outcome:'external'},team:{label:'Team',dimension:'team',entity:'Challenger team',outcome:'external'},player:{label:'Player',dimension:'challenger',entity:'Challenger',outcome:'external'}};
  function table(host,columns,data){
   $(host).innerHTML=data.length?'<table><thead><tr>'+columns.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+columns.map(c=>'<td>'+esc(typeof c[0]==='function'?c[0](r):r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p class="muted dash-empty">No observations in the selected scope.</p>';
  }
@@ -87,7 +89,25 @@
  ['dashAspectFilter','dashSliceRows','dashSliceCols'].forEach(id=>$(id).addEventListener('change',()=>renderAspectExplorer(scopedRows)));
  ['labMeasure','labGroup'].forEach(id=>$(id).addEventListener('change',()=>renderServiceLab(scopedRows)));
  function render(){
-  const filters={day:$('dashDay').value,table:$('dashTable').value,target:$('dashTarget').value},rows=A.filterRows(all,filters),m=A.metrics(rows);
+  const filters={day:$('dashDay').value,table:$('dashTable').value,target:$('dashTarget').value},base=A.filterRows(all,filters),def=themeDefs[activeTheme];
+  const el=$('dashThemeEntity'),available=A.thematicGroups(base,activeTheme).map(g=>g.label).sort((a,b)=>a.localeCompare(b)),prior=themeSelections[activeTheme];
+  if([...el.options].map(o=>o.value).join('|')!==['',...available].join('|'))el.replaceChildren(new Option('All '+(activeTheme==='umpire'?'officials':activeTheme==='aspect'?'aspects':activeTheme==='team'?'teams':'players'),''),...available.map(x=>new Option(x,x)));
+  // Update placeholder even when two themes have identical available labels.
+  el.options[0].textContent='All '+(activeTheme==='umpire'?'officials':activeTheme==='aspect'?'aspects':activeTheme==='team'?'teams':'players');
+  el.value=available.includes(prior)?prior:'';
+  $('dashThemeLabel').textContent=def.entity;
+  $('dashThemeTitle').textContent=def.label+' analytics';
+  $('dashThemeNote').textContent=activeTheme==='umpire'?'P2U only · attributed to the actual calling U/AU, not both officials.':activeTheme==='team'?'Team of the challenger, from competition entries. Each review counts once.':activeTheme==='player'?'Player initiating the challenge; subject player remains separately selectable in charts.':'All challenge aspects; categorical and measured analysis.';
+  document.querySelectorAll('[data-dash-theme]').forEach(b=>{const on=b.dataset.dashTheme===activeTheme;b.classList.toggle('active',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;});
+  document.querySelectorAll('[data-dash-topics]').forEach(e=>e.hidden=!e.dataset.dashTopics.split(' ').includes(activeTheme));
+  const rows=A.thematicRows(base,activeTheme,el.value).rows,m=A.metrics(rows);
+  const tg=A.thematicGroups(rows,activeTheme);
+  const cols=activeTheme==='umpire'?[['label',def.entity],['total','Challenges'],['officialConfirmed','Correct'],['officialOverturned','Wrong'],['inconclusive','Inconclusive'],[r=>rate(r.officialRate),'Correct / conclusive']]:[['label',def.entity],['total','Challenges'],['official','P2U'],['p2p','P2P'],['successful','Successful'],['unsuccessful','Unsuccessful'],['inconclusive','Inconclusive'],[r=>r.successful+r.unsuccessful?(100*r.successful/(r.successful+r.unsuccessful)).toFixed(1)+'% ('+r.successful+'/'+(r.successful+r.unsuccessful)+')':'—','Successful / conclusive']];
+  table('dashThemeSummary',cols,tg);
+  const matrix=A.crossTab(rows,def.dimension,'aspect');
+  table('dashThemeAspects',[['label',def.entity],...matrix.columns.map((c,i)=>[r=>r.values[i],c]),['total','Total']],matrix.rows);
+  $('dashThemeAspectMatrix').hidden=activeTheme==='aspect';
+
   $('dashUpdated').textContent=loadedAt?'Supabase · Last successful refresh: '+loadedAt.toLocaleString('en-GB',{timeZone:'Asia/Shanghai',hourCycle:'h23'})+' (UTC+8)':'Supabase · Waiting for first successful load';
   const cards=[['Total challenges',m.total,'All recorded reviews'],['Service-related',percent(m.serviceRate),m.service+' / '+m.total+' reviews'],['U/AU decisions confirmed',percent(m.officialRate),m.officialRate.n+' / '+m.officialRate.d+' conclusive calls'],['P2P challenges successful',percent(m.p2pRate),m.p2pRate.n+' / '+m.p2pRate.d+' conclusive P2P'],['U/AU challenges',m.official,'Including inconclusive'],['P2P challenges',m.p2p,'Including inconclusive'],['Inconclusive',m.inconclusive,'Excluded from decision rates'],['Successful challenges',m.successful,'U/AU and P2P combined']];
   $('dashKpis').innerHTML=cards.map(([label,value,detail])=>'<div class="dash-kpi"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></div>').join('');
@@ -117,6 +137,18 @@
   $('dashQualityStatus').classList.toggle('error',issues>0);
   table('dashQuality',[['name','Validation check'],['count','Flagged records']],q);
  }
- window.renderTTRDashboard=(input)=>{all=A.normalizeReviews(input.reviews,input.matches,input.officials,input.players,input.types);matches=input.matches;loadedAt=input.loadedAt;const el=$('dashDay'),prior=el.value,days=[...new Set([...matches.map(m=>m.match_date),...all.map(r=>r.day)].filter(Boolean))].sort();if([...el.options].map(o=>o.value).join('|')!==['',...days].join('|')){el.replaceChildren(new Option('All dates',''),...days.map(d=>new Option(d,d)));el.value=days.includes(prior)?prior:'';}render();};
+ window.renderTTRDashboard=(input)=>{all=A.normalizeReviews(input.reviews,input.matches,input.officials,input.players,input.types,input.entries||[]);matches=input.matches;loadedAt=input.loadedAt;const el=$('dashDay'),prior=el.value,days=[...new Set([...matches.map(m=>m.match_date),...all.map(r=>r.day)].filter(Boolean))].sort();if([...el.options].map(o=>o.value).join('|')!==['',...days].join('|')){el.replaceChildren(new Option('All dates',''),...days.map(d=>new Option(d,d)));el.value=days.includes(prior)?prior:'';}render();};
+
+ const themeTabs=[...document.querySelectorAll('[data-dash-theme]')];
+ function selectTheme(tab){
+  activeTheme=tab;const d=themeDefs[tab];
+  $('dashSliceRows').value=d.dimension;$('dashSliceCols').value=d.outcome;
+  $('sliceChartMode').value='categorical';$('sliceChartRow').value=d.dimension;$('sliceChartSeries').value=d.outcome;
+  $('labGroup').value=tab==='aspect'?'day':d.dimension;
+  $('dashAspectFilter').value='';$('sliceChartAspect').value='';
+  render();
+ }
+ themeTabs.forEach(b=>{b.addEventListener('click',()=>selectTheme(b.dataset.dashTheme));b.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const i=themeTabs.indexOf(b),j=e.key==='Home'?0:e.key==='End'?themeTabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+themeTabs.length)%themeTabs.length;selectTheme(themeTabs[j].dataset.dashTheme);themeTabs[j].focus();});});
+ $('dashThemeEntity').addEventListener('change',()=>{themeSelections[activeTheme]=$('dashThemeEntity').value;render();});
  ['dashDay','dashTable','dashTarget'].forEach(id=>$(id).addEventListener('change',render));
 })();

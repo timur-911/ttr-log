@@ -5,15 +5,15 @@
  const serviceIds=new Set([3,4,5,6,7,10]);
  const pct=(n,d)=>d?100*n/d:null;
  const ratio=(n,d)=>d?{n,d,pct:pct(n,d)}:{n,d,pct:null};
- function normalizeReviews(reviews,matches,officials,players,types){
+ function normalizeReviews(reviews,matches,officials,players,types,entries=[]){
   const index=items=>new Map(items.map(x=>[key(x.id),x]));
-  const m=index(matches),o=index(officials),p=index(players),t=index(types);
+  const m=index(matches),o=index(officials),p=index(players),t=index(types),e=new Map(entries.map(x=>[key(x.player_id),x.team_code]));
   return reviews.map(r=>{
    const match=m.get(key(r.match_id)),type=t.get(key(r.challenge_type_id)),target=r.challenge_target, outcome=r.outcome;
    const caller=target==='official'&&r.calling_official==='U'?o.get(key(r.umpire_id)):target==='official'&&r.calling_official==='AU'?o.get(key(r.assistant_umpire_id)):null;
    const knownTarget=['official','opponent'].includes(target),conclusive=['successful','unsuccessful'].includes(outcome);
    const measured=(v,min,max)=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
-   return {...r,day:match?.match_date||'',table:match?.table_number??null,scheduledTime:match?.scheduled_time||'',teamA:match?.team_a||'',teamB:match?.team_b||'',aspect:type?.label||'Unknown challenge type',service:type?.service_related??serviceIds.has(Number(r.challenge_type_id)),callerName:caller?.name||'',callerId:caller?.id??null,challengerName:p.get(key(r.challenger_id))?.name||'Unknown player',subjectName:p.get(key(r.subject_player_id))?.name||'Unknown player',trajectory:measured(r.minimum_ball_visibility,0,100),strike:measured(r.ball_strike_visibility,0,100),knownTarget,conclusive,expectedCategory:outcome==='inconclusive'?'Inconclusive':knownTarget&&conclusive?(target==='official'?(outcome==='successful'?'U/AU call NOT correct':'U/AU call correct'):(outcome==='successful'?'Challenging opponent correct':'Challenging opponent NOT correct')):null,angle:measured(r.measured_angle,0,180),height:measured(r.measured_height,0,Infinity)};
+   return {...r,day:match?.match_date||'',table:match?.table_number??null,scheduledTime:match?.scheduled_time||'',teamA:match?.team_a||'',teamB:match?.team_b||'',aspect:type?.label||'Unknown challenge type',service:type?.service_related??serviceIds.has(Number(r.challenge_type_id)),callerName:caller?.name||'',callerId:caller?.id??null,challengerName:p.get(key(r.challenger_id))?.name||'Unknown player',challengerTeam:e.get(key(r.challenger_id))||'',subjectTeam:e.get(key(r.subject_player_id))||'',subjectName:p.get(key(r.subject_player_id))?.name||'Unknown player',trajectory:measured(r.minimum_ball_visibility,0,100),strike:measured(r.ball_strike_visibility,0,100),knownTarget,conclusive,expectedCategory:outcome==='inconclusive'?'Inconclusive':knownTarget&&conclusive?(target==='official'?(outcome==='successful'?'U/AU call NOT correct':'U/AU call correct'):(outcome==='successful'?'Challenging opponent correct':'Challenging opponent NOT correct')):null,angle:measured(r.measured_angle,0,180),height:measured(r.measured_height,0,Infinity)};
   });
  }
  function filterRows(rows,filters={}){
@@ -38,7 +38,7 @@
   external:r=>({successful:'Successful',unsuccessful:'Unsuccessful',inconclusive:'Inconclusive'}[r.outcome]||'Unknown'),
   internal:r=>r.challenge_target!=='official'?'Not applicable':r.outcome==='successful'?'Wrong':r.outcome==='unsuccessful'?'Correct':r.outcome==='inconclusive'?'Inconclusive':'Unknown',
   target:r=>r.challenge_target==='official'?'P2U':r.challenge_target==='opponent'?'P2P':'Unknown',
-  challenger:r=>r.challengerName,subject:r=>r.subjectName,
+  challenger:r=>r.challengerName,subject:r=>r.subjectName,team:r=>r.challengerTeam||'Unknown team',
   official:r=>r.challenge_target==='opponent'?'Not applicable (P2P)':r.callerName||'Unknown calling official',
   discipline:r=>r.discipline||'Not recorded',aspect:r=>r.aspect
  };
@@ -109,5 +109,15 @@
   }).sort((a,b)=>row==='day'||row==='table'?a.label.localeCompare(b.label):b.total-a.total||a.label.localeCompare(b.label));
   return {columns:keys,rows:data,total:selected.length,scoped:scoped.length,unit:share||metric==='faultRate'?'%':measure&&['mean','median','margin'].includes(metric)?measures[measure].unit:'',p2uOnly:dims.some(x=>x==='internal'||x==='official')};
  }
- root.TTRAnalytics={normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups,sliceChartData};
+
+ function thematicRows(rows,tab,entity=''){
+  const dim=tab==='umpire'?'official':tab==='team'?'team':tab==='player'?'challenger':'aspect';
+  const eligible=tab==='umpire'?rows.filter(r=>r.challenge_target==='official'):rows;
+  return {dim,rows:eligible.filter(r=>!entity||dimensions[dim](r)===entity)};
+ }
+ function thematicGroups(rows,tab){
+  const scoped=thematicRows(rows,tab);
+  return group(scoped.rows,dimensions[scoped.dim]).sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label));
+ }
+ root.TTRAnalytics={normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups,sliceChartData,thematicRows,thematicGroups};
 })(typeof window!=='undefined'?window:globalThis);
