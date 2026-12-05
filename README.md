@@ -128,3 +128,6 @@ The initial general schedule contains 9 T1/T2 matches on 5 December, while the a
 
 ## v0.7.18
 Removed the orange 30° reference line from Adjusted Mean Fault angle; retained the blue pooled-mean reference and all calculations. Other views unchanged.
+
+## v0.7.19
+Challenger options are restricted to players from the current team match and selected discipline: MS/MD male, WS/WD female, XD/Not recorded unrestricted by sex. Changing discipline preserves an eligible challenger, otherwise clears it and disables P2P until a new challenger is selected. P2P subject is likewise discipline-filtered and must belong to the opposing team. Editing restores the saved discipline before populating player options. Save validates eligibility; historical records are not automatically rewritten. Frontend only, no SQL migration.
