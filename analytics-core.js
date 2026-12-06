@@ -16,13 +16,19 @@
    return {...r,day:match?.match_date||'',table:match?.table_number??null,scheduledTime:match?.scheduled_time||'',teamA:match?.team_a||'',teamB:match?.team_b||'',aspect:type?.label||'Unknown challenge type',service:type?.service_related??serviceIds.has(Number(r.challenge_type_id)),callerName:caller?.name||'',callerId:caller?.id??null,challengerName:p.get(key(r.challenger_id))?.name||'Unknown player',challengerTeam:e.get(key(r.challenger_id))||'',subjectTeam:e.get(key(r.subject_player_id))||'',subjectName:p.get(key(r.subject_player_id))?.name||'Unknown player',trajectory:measured(r.minimum_ball_visibility,0,100),strike:measured(r.ball_strike_visibility,0,100),knownTarget,conclusive,expectedCategory:outcome==='inconclusive'?'Inconclusive':knownTarget&&conclusive?(target==='official'?(outcome==='successful'?'U/AU call NOT correct':'U/AU call correct'):(outcome==='successful'?'Challenging opponent correct':'Challenging opponent NOT correct')):null,angle:measured(r.measured_angle,0,180),height:measured(r.measured_height,0,Infinity)};
   });
  }
+ function normalizeObservations(rows,types){
+ const t=new Map(types.map(x=>[String(x.id),x]));
+ const measured=(v,min,max)=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
+ return rows.map(r=>{const type=t.get(String(r.challenge_type_id)),target=r.challenge_target,outcome=r.challenge_outcome,conclusive=['successful','unsuccessful'].includes(outcome),knownTarget=['official','opponent'].includes(target);
+ return {...r,id:r.observation_key,outcome,conclusive,knownTarget,day:r.match_date||'',table:r.table_number??null,teamA:r.team_a||'',teamB:r.team_b||'',aspect:type?.label||'Unknown challenge type',service:type?.service_related??serviceIds.has(Number(r.challenge_type_id)),callerName:target==='official'?r.calling_official||'':'',callerId:r.caller_id??null,calling_official:r.calling_role,challengerName:r.challenger_name||'Unknown player',challengerTeam:r.challenger_team||'',subjectName:r.subject_name||'Unknown player',subjectTeam:r.subject_team||'',angle:measured(r.measured_angle,0,180),height:measured(r.measured_height,0,Infinity),trajectory:measured(r.minimum_ball_visibility,0,100),strike:measured(r.ball_strike_visibility,0,100),measurementConfirmed:r.data_source==='Google Sheets'&&Number(r.challenge_type_id)===4,created_at:r.recorded_at,source:r.data_source,playerLink:r.player_link_status,expectedCategory:outcome==='inconclusive'?'Inconclusive':knownTarget&&conclusive?(target==='official'?(outcome==='successful'?'U/AU call NOT correct':'U/AU call correct'):(outcome==='successful'?'Challenging opponent correct':'Challenging opponent NOT correct')):null};});
+ }
  function filterRows(rows,filters={}){
   return rows.filter(r=>(!filters.day||r.day===filters.day)&&(!filters.table||key(r.table)===key(filters.table))&&(!filters.target||r.challenge_target===filters.target));
  }
  function metrics(rows){
   const n=rows.length,official=rows.filter(r=>r.challenge_target==='official'),p2p=rows.filter(r=>r.challenge_target==='opponent');
   const of=official.filter(r=>r.conclusive),op=p2p.filter(r=>r.conclusive);
-  return {total:n,official:official.length,p2p:p2p.length,unknownTarget:n-official.length-p2p.length,service:rows.filter(r=>r.service).length,successful:rows.filter(r=>r.outcome==='successful').length,unsuccessful:rows.filter(r=>r.outcome==='unsuccessful').length,inconclusive:rows.filter(r=>r.outcome==='inconclusive').length,officialConfirmed:of.filter(r=>r.outcome==='unsuccessful').length,officialOverturned:of.filter(r=>r.outcome==='successful').length,p2pCorrect:op.filter(r=>r.outcome==='successful').length,p2pIncorrect:op.filter(r=>r.outcome==='unsuccessful').length,officialRate:ratio(of.filter(r=>r.outcome==='unsuccessful').length,of.length),p2pRate:ratio(op.filter(r=>r.outcome==='successful').length,op.length),serviceRate:ratio(rows.filter(r=>r.service).length,n)};
+  return {total:n,official:official.length,p2p:p2p.length,unknownTarget:n-official.length-p2p.length,service:rows.filter(r=>r.service).length,successful:rows.filter(r=>r.outcome==='successful').length,unsuccessful:rows.filter(r=>r.outcome==='unsuccessful').length,inconclusive:rows.filter(r=>r.outcome==='inconclusive').length,unknownOutcome:rows.filter(r=>!r.conclusive&&r.outcome!=='inconclusive').length,officialConfirmed:of.filter(r=>r.outcome==='unsuccessful').length,officialOverturned:of.filter(r=>r.outcome==='successful').length,p2pCorrect:op.filter(r=>r.outcome==='successful').length,p2pIncorrect:op.filter(r=>r.outcome==='unsuccessful').length,officialRate:ratio(of.filter(r=>r.outcome==='unsuccessful').length,of.length),p2pRate:ratio(op.filter(r=>r.outcome==='successful').length,op.length),serviceRate:ratio(rows.filter(r=>r.service).length,n)};
  }
  function group(rows,field){
   const buckets=new Map();for(const r of rows){const k=typeof field==='function'?field(r):r[field];if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(r);}
@@ -34,7 +40,7 @@
 
  // AS-01–08: cross-tabulation of categorical review data.
  const dimensions={
-  none:r=>'All observations',day:r=>r.day||'Unknown date',table:r=>r.table==null?'Unknown table':'Table '+r.table,
+  none:r=>'All observations',source:r=>r.source||'TTR Log',day:r=>r.day||'Unknown date',table:r=>r.table==null?'Unknown table':'Table '+r.table,
   external:r=>({successful:'Successful',unsuccessful:'Unsuccessful',inconclusive:'Inconclusive'}[r.outcome]||'Unknown'),
   internal:r=>r.challenge_target!=='official'?'Not applicable':r.outcome==='successful'?'Wrong':r.outcome==='unsuccessful'?'Correct':r.outcome==='inconclusive'?'Inconclusive':'Unknown',
   target:r=>r.challenge_target==='official'?'P2U':r.challenge_target==='opponent'?'P2P':'Unknown',
@@ -111,14 +117,14 @@
   return {columns:keys,rows:data,total:selected.length,scoped:scoped.length,unit:share||metric==='faultRate'?'%':measure&&['mean','median','margin'].includes(metric)?measures[measure].unit:'',p2uOnly:dims.some(x=>x==='internal'||x==='official')};
  }
 
- function thematicRows(rows,tab,entity=''){
-  const dim=tab==='umpire'?'official':tab==='team'?'team':tab==='player'?'challenger':'aspect';
+ function thematicRows(rows,tab,entity='',subjectMode=false){
+  const dim=tab==='umpire'?'official':tab==='team'?(subjectMode?'subjectTeam':'team'):tab==='player'?(subjectMode?'subject':'challenger'):'aspect';
   const eligible=tab==='umpire'?rows.filter(r=>r.challenge_target==='official'):rows;
   return {dim,rows:eligible.filter(r=>!entity||dimensions[dim](r)===entity)};
  }
- function thematicGroups(rows,tab){
-  const scoped=thematicRows(rows,tab);
+ function thematicGroups(rows,tab,subjectMode=false){
+  const scoped=thematicRows(rows,tab,'',subjectMode);
   return group(scoped.rows,dimensions[scoped.dim]).sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label));
  }
- root.TTRAnalytics={normalizeCombinedAngles,normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups,sliceChartData,thematicRows,thematicGroups};
+ root.TTRAnalytics={normalizeObservations,normalizeCombinedAngles,normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups,sliceChartData,thematicRows,thematicGroups};
 })(typeof window!=='undefined'?window:globalThis);

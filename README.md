@@ -176,3 +176,6 @@ Statistics defaults to reconciled Supabase view `ttr_analytics_angle_observation
 
 ### Schedule importer v0.5.4
 Treat SIN and SGP as equivalent association codes for official matching in all supported schedule layouts. Full name and unique match remain required; database association codes remain unchanged. Tested both aliases, unrelated code rejection and ambiguity rejection.
+
+## v0.7.33 — Unified Dashboard source
+Dashboard defaults to `public.ttr_analytics_observations` (security-invoker view), combining all original reviews and reconciled supplemental observations. Pending records remain excluded. The original-data switch applies to the whole Dashboard. In Combined mode player/team tabs use subject attribution (provisional unique-angle links labelled), while original mode preserves challenger attribution. Unknown target, outcome, date and table are not imputed; decision rates use known conclusive outcomes only. Recent records exclude unknown timestamps. The separate Statistics angle visualization and journal/export remain unchanged. No silent fallback on failed refresh.
