@@ -6,7 +6,7 @@
  const pct=(n,d)=>d?100*n/d:null;
  const ratio=(n,d)=>d?{n,d,pct:pct(n,d)}:{n,d,pct:null};
  const DEI_Z=1.96;
- function wilson(correct,wrong){
+ function decisionIndexStats(correct,wrong){
   if(!Number.isSafeInteger(correct)||!Number.isSafeInteger(wrong)||correct<0||wrong<0||!Number.isSafeInteger(correct+wrong))return null;
   const n=correct+wrong;if(!n)return null;
   const p=correct/n,z=DEI_Z,z2=z*z,den=1+z2/n;
@@ -15,7 +15,7 @@
  }
  function decisionEfficiency(group){
   if(!group.label||group.label==='Unknown calling official')return null;
-  const result=wilson(group.officialConfirmed,group.officialOverturned);
+  const result=decisionIndexStats(group.officialConfirmed,group.officialOverturned);
   return result?result.lower:null;
  }
  function normalizeReviews(reviews,matches,officials,players,types,entries=[]){
@@ -139,5 +139,5 @@
   const scoped=thematicRows(rows,tab,'',subjectMode);
   return group(scoped.rows,dimensions[scoped.dim]).sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label));
  }
- root.TTRAnalytics={wilson,decisionEfficiency,normalizeObservations,normalizeCombinedAngles,normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups,sliceChartData,thematicRows,thematicGroups};
+ root.TTRAnalytics={decisionIndexStats,decisionEfficiency,normalizeObservations,normalizeCombinedAngles,normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups,sliceChartData,thematicRows,thematicGroups};
 })(typeof window!=='undefined'?window:globalThis);
