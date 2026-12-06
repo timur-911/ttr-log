@@ -45,7 +45,9 @@
    const kind=kinds[j],n=barValue(v,kind);
    if(n===null||isTotal(data[i],i))return '<td>'+esc(kind==='index'?'—':v)+'</td>';
    const scale=kind==='rate'||kind==='index'?100:max,width=100*n/scale,color=kind==='index'?'positive':barColor(columns[j][0],columns[j][1]);
-   return '<td><div class="dash-cell-bar"><span class="dash-cell-value">'+esc(kind==='index'?v.toFixed(2):v)+'</span><span class="dash-cell-track" aria-hidden="true" title="'+esc('Scale: 0–'+scale+(kind==='rate'?'%':''))+'"><i class="dash-cell-fill '+color+'" style="width:'+width+'%"></i></span></div></td>';
+   const eligible=kind==='index'?data[i].officialRetentionRate.d:null,small=eligible!==null&&eligible<5,level=eligible===null?'':eligible<5?'Very small sample; interpret with particular caution':eligible<10?'Preliminary; below the suggested comparison threshold':eligible<30?'Preliminary comparative estimate':eligible<50?'More informative comparative estimate; still limited':'More informative comparative estimate';
+   const hint=eligible===null?'':' title="'+esc(level+' (n='+eligible+' known outcomes)')+'"';
+   return '<td><div class="dash-cell-bar'+(small?' dash-dei-small':'')+'"'+hint+'><span class="dash-cell-track" aria-hidden="true" title="'+esc('Scale: 0–'+scale+(kind==='rate'?'%':''))+'"><i class="dash-cell-fill '+color+'" style="width:'+width+'%"></i></span><span class="dash-cell-value">'+esc(kind==='index'?v.toFixed(2):v)+'</span></div></td>';
   }).join('')+'</tr>').join('')+'</tbody></table>'+(kinds.some(Boolean)?'<p class="dash-bar-note muted">Bars: counts share a 0–'+max+' scale in this table; rates use 0–100%; DEI uses 0–100. Grand totals excluded from count scale.</p>':'');
  }
 

@@ -188,3 +188,6 @@ Umpire Selected slice summary: Calls, Correct, Wrong, Correct / known outcome an
 
 ## v0.7.37 — Separate inconclusive display
 Umpire summary and calling-official table display Correct, Wrong and Inconclusive separately. DEI and Retained / known outcome continue to count inconclusive P2U calls as retained. No change to calculation or database. Unknown outcomes remain in Calls but are excluded from rates and DEI.
+
+## v0.7.38 — Shared bar origins and DEI sample guidance
+All Dashboard inline table bars precede numeric labels, ensuring identical left origins and fixed track widths within each column at each breakpoint. DEI remains calculated from one known outcome, with scores muted below five; hover text and methodology describe preliminary comparison from ten and more informative estimates around 30–50. No hard cutoff, no calculation or database changes.
