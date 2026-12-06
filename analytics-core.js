@@ -15,7 +15,7 @@
  }
  function decisionEfficiency(group){
   if(!group.label||group.label==='Unknown calling official')return null;
-  const result=decisionIndexStats(group.officialConfirmed,group.officialOverturned);
+  const result=decisionIndexStats(group.officialRetained,group.officialOverturned);
   return result?result.lower:null;
  }
  function normalizeReviews(reviews,matches,officials,players,types,entries=[]){
@@ -41,7 +41,7 @@
  function metrics(rows){
   const n=rows.length,official=rows.filter(r=>r.challenge_target==='official'),p2p=rows.filter(r=>r.challenge_target==='opponent');
   const of=official.filter(r=>r.conclusive),op=p2p.filter(r=>r.conclusive);
-  return {total:n,official:official.length,p2p:p2p.length,unknownTarget:n-official.length-p2p.length,service:rows.filter(r=>r.service).length,successful:rows.filter(r=>r.outcome==='successful').length,unsuccessful:rows.filter(r=>r.outcome==='unsuccessful').length,inconclusive:rows.filter(r=>r.outcome==='inconclusive').length,unknownOutcome:rows.filter(r=>!r.conclusive&&r.outcome!=='inconclusive').length,officialConfirmed:of.filter(r=>r.outcome==='unsuccessful').length,officialOverturned:of.filter(r=>r.outcome==='successful').length,p2pCorrect:op.filter(r=>r.outcome==='successful').length,p2pIncorrect:op.filter(r=>r.outcome==='unsuccessful').length,officialRate:ratio(of.filter(r=>r.outcome==='unsuccessful').length,of.length),p2pRate:ratio(op.filter(r=>r.outcome==='successful').length,op.length),serviceRate:ratio(rows.filter(r=>r.service).length,n)};
+  return {total:n,official:official.length,p2p:p2p.length,unknownTarget:n-official.length-p2p.length,service:rows.filter(r=>r.service).length,successful:rows.filter(r=>r.outcome==='successful').length,unsuccessful:rows.filter(r=>r.outcome==='unsuccessful').length,inconclusive:rows.filter(r=>r.outcome==='inconclusive').length,unknownOutcome:rows.filter(r=>!r.conclusive&&r.outcome!=='inconclusive').length,officialConfirmed:of.filter(r=>r.outcome==='unsuccessful').length,officialRetained:official.filter(r=>r.outcome==='unsuccessful'||r.outcome==='inconclusive').length,officialInconclusive:official.filter(r=>r.outcome==='inconclusive').length,playerUnfavorable:rows.filter(r=>r.outcome==='unsuccessful'||r.outcome==='inconclusive').length,officialOverturned:of.filter(r=>r.outcome==='successful').length,p2pCorrect:op.filter(r=>r.outcome==='successful').length,p2pIncorrect:op.filter(r=>r.outcome==='unsuccessful').length,officialRate:ratio(of.filter(r=>r.outcome==='unsuccessful').length,of.length),officialRetentionRate:ratio(official.filter(r=>r.outcome==='unsuccessful'||r.outcome==='inconclusive').length,official.filter(r=>['successful','unsuccessful','inconclusive'].includes(r.outcome)).length),p2pRate:ratio(op.filter(r=>r.outcome==='successful').length,op.length),serviceRate:ratio(rows.filter(r=>r.service).length,n)};
  }
  function group(rows,field){
   const buckets=new Map();for(const r of rows){const k=typeof field==='function'?field(r):r[field];if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(r);}
@@ -54,8 +54,8 @@
  // AS-01–08: cross-tabulation of categorical review data.
  const dimensions={
   none:r=>'All observations',source:r=>r.source||'TTR Log',day:r=>r.day||'Unknown date',table:r=>r.table==null?'Unknown table':'Table '+r.table,
-  external:r=>({successful:'Successful',unsuccessful:'Unsuccessful',inconclusive:'Inconclusive'}[r.outcome]||'Unknown'),
-  internal:r=>r.challenge_target!=='official'?'Not applicable':r.outcome==='successful'?'Wrong':r.outcome==='unsuccessful'?'Correct':r.outcome==='inconclusive'?'Inconclusive':'Unknown',
+  external:r=>({successful:'Successful',unsuccessful:'Unsuccessful',inconclusive:'Inconclusive'}[r.outcome]||'Unknown'),playerOutcome:r=>({successful:'Successful',unsuccessful:'Unfavorable',inconclusive:'Unfavorable'}[r.outcome]||'Unknown'),
+  internal:r=>r.challenge_target!=='official'?'Not applicable':r.outcome==='successful'?'Wrong':r.outcome==='unsuccessful'?'Correct':r.outcome==='inconclusive'?'Correct':'Unknown',
   target:r=>r.challenge_target==='official'?'P2U':r.challenge_target==='opponent'?'P2P':'Unknown',
   challenger:r=>r.challengerName,subject:r=>r.subjectName,team:r=>r.challengerTeam||'Unknown team',subjectTeam:r=>r.subjectTeam||'Unknown team',
   official:r=>r.challenge_target==='opponent'?'Not applicable (P2P)':r.callerName||'Unknown calling official',

@@ -182,3 +182,6 @@ Dashboard defaults to `public.ttr_analytics_observations` (security-invoker view
 
 ## v0.7.34 — Decision Efficiency Index
 Umpire Selected slice summary adds Calls (n) and DEI, a statistically grounded index accounting for observed accuracy and conclusive sample size. Ranked by unrounded DEI descending; ties by conclusive calls descending and name. Unknown official and n=0 return no index. P2P, inconclusive and unknown outcomes excluded. Info link opens `dei.html`, a standalone English methodology page with calculator using the same shared DEI calculation. No database changes. DEI describes reviewed calls, not total officiating performance.
+
+## v0.7.36 — Call retention convention
+Umpire Selected slice summary: Calls, Correct, Wrong, Correct / known outcome and DEI. Correct is an original P2U call retained (unsuccessful or inconclusive); Wrong is a successful P2U challenge. Unknown outcomes count in Calls but not DEI or retention denominator. Raw inconclusive outcomes remain unchanged and visible in recorded-outcome analytics; measurements still exclude inconclusive. Challenger outcome groups unsuccessful and inconclusive as unfavorable. DEI methodology page updated without revealing exact method. No database changes.

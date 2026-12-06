@@ -11,7 +11,7 @@
   $('n').textContent=valid?String(values[0]+values[1]):'—';
   $('accuracy').textContent=q?fmt(q.accuracy)+'%':'—';$('dei').textContent=q?fmt(q.lower):'—';
   $('interval').style.display=q?'':'none';
-  $('ci').textContent=q?'Statistical uncertainty interval: '+fmt(q.lower)+'% – '+fmt(q.upper)+'%.':valid?'No conclusive calls: DEI and confidence interval are undefined.':'';
+  $('ci').textContent=q?'Statistical uncertainty interval: '+fmt(q.lower)+'% – '+fmt(q.upper)+'%.':valid?'No calls with known outcomes: DEI and uncertainty interval are undefined.':'';
   $('intervalTitle').textContent=q?'Statistical uncertainty interval '+fmt(q.lower)+' to '+fmt(q.upper)+' percent; observed accuracy '+fmt(q.accuracy)+' percent':'No interval available';
   if(q){const x=v=>15+3.1*v;$('band').setAttribute('x',x(q.lower));$('band').setAttribute('width',x(q.upper)-x(q.lower));$('lower').setAttribute('x1',x(q.lower));$('lower').setAttribute('x2',x(q.lower));$('raw').setAttribute('cx',x(q.accuracy));}
  }

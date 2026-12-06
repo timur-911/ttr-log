@@ -11,18 +11,18 @@
  const themeDefs={umpire:{label:'Umpire',dimension:'official',entity:'Calling official',outcome:'internal'},aspect:{label:'Aspect',dimension:'aspect',entity:'Challenge aspect',outcome:'external'},team:{label:'Team',dimension:'team',entity:'Challenger team',outcome:'external'},player:{label:'Player',dimension:'challenger',entity:'Challenger',outcome:'external'}};
 
  const barTables=new Set(['dashThemeSummary','dashThemeAspects','dashSliceTable','dashDaily','dashAspects','dashOfficials','dashP2P','dashPlayers','labBins','labGroups','labQuartileGroups','dashQuality']);
- const countKeys=new Set(['conclusiveCalls','total','official','p2p','officialConfirmed','officialOverturned','p2pCorrect','p2pIncorrect','successful','unsuccessful','inconclusive','n','legal','fault','count']);
+ const countKeys=new Set(['officialRetained','playerUnfavorable','total','official','p2p','officialConfirmed','officialOverturned','p2pCorrect','p2pIncorrect','successful','unsuccessful','inconclusive','n','legal','fault','count']);
  function barKind(host,col,i){
   if(!barTables.has(host)||i===0)return null;
   const [key,label]=col;
   if(host==='dashThemeSummary'&&key==='dei')return 'index';
   if(typeof key==='string'&&countKeys.has(key))return 'count';
   if(['dashThemeAspects','dashSliceTable'].includes(host)&&typeof key==='function')return 'count';
-  if(typeof key==='function'&&/^(?:Correct \/ conclusive|Confirmed \/ conclusive|Successful \/ conclusive|U\/AU confirmed|P2P successful|Success rate|Fault share)$/.test(label))return 'rate';
+  if(typeof key==='function'&&/^(?:Correct \/ known outcome|Correct \/ conclusive|Confirmed \/ conclusive|Successful \/ conclusive|U\/AU retained|U\/AU confirmed|P2P successful|Success rate|Fault share)$/.test(label))return 'rate';
   return null;
  }
  function barColor(key,label){
-  if(/^(?:officialConfirmed|p2pCorrect|successful|legal)$/.test(key)||/^(?:Correct|Confirmed|Successful|Legal|Correct \/ conclusive|Confirmed \/ conclusive|Successful \/ conclusive|U\/AU confirmed|P2P successful|Success rate)$/.test(label))return 'positive';
+  if(/^(?:officialConfirmed|p2pCorrect|successful|legal)$/.test(key)||/^(?:Correct|Confirmed|Successful|Legal|Correct \/ known outcome|Correct \/ conclusive|Confirmed \/ conclusive|Successful \/ conclusive|U\/AU retained|U\/AU confirmed|P2P successful|Success rate)$/.test(label))return 'positive';
   if(/^(?:officialOverturned|p2pIncorrect|unsuccessful|fault)$/.test(key)||/^(?:Wrong|Overturned|Unsuccessful|Fault|Fault share)$/.test(label))return 'negative';
   if(key==='inconclusive'||label==='Inconclusive')return 'neutral';
   if(key==='p2p'||label==='P2P')return 'p2p';
@@ -41,7 +41,7 @@
   // Exclude the explicit cross-tab grand-total row from the shared count scale.
   const isTotal=(r,i)=>host==='dashSliceTable'&&i===data.length-1&&r.label==='Total';
   const max=Math.max(1,...cells.flatMap((row,i)=>isTotal(data[i],i)?[]:row.map((v,j)=>kinds[j]==='count'?barValue(v,'count')??0:0)));
-  $(host).innerHTML='<table><thead><tr>'+columns.map(c=>host==='dashThemeSummary'&&c[0]==='dei'?'<th aria-sort="descending">DEI ↓ <a class="dei-info" href="dei.html" target="_blank" rel="noopener" aria-label="Decision Efficiency Index: statistically grounded comparison of reviewed decisions. Open explanation and calculator (new tab)." title="Decision Efficiency Index: accounts for both correct-call proportion and the number of conclusive calls. Click for explanation and calculator.">i</a></th>':'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+cells.map((row,i)=>'<tr'+(isTotal(data[i],i)?' class="dash-total-row"':'')+'>'+row.map((v,j)=>{
+  $(host).innerHTML='<table><thead><tr>'+columns.map(c=>host==='dashThemeSummary'&&c[0]==='dei'?'<th aria-sort="descending">DEI ↓ <a class="dei-info" href="dei.html" target="_blank" rel="noopener" aria-label="Decision Efficiency Index: statistically grounded comparison of reviewed decisions. Open explanation and calculator (new tab)." title="Decision Efficiency Index: accounts for the proportion of retained decisions and the number of reviewed calls with known outcomes. Click for explanation and calculator.">i</a></th>':'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+cells.map((row,i)=>'<tr'+(isTotal(data[i],i)?' class="dash-total-row"':'')+'>'+row.map((v,j)=>{
    const kind=kinds[j],n=barValue(v,kind);
    if(n===null||isTotal(data[i],i))return '<td>'+esc(kind==='index'?'—':v)+'</td>';
    const scale=kind==='rate'||kind==='index'?100:max,width=100*n/scale,color=kind==='index'?'positive':barColor(columns[j][0],columns[j][1]);
@@ -78,8 +78,8 @@
  }
 
  const chartColors=['#89bfff','#eab76b','#b4a0e8','#80e2cc','#e5a2bf','#8fcbd3','#c9c88a','#a0afc1'];
- const outcomeColors={Successful:'#80e2cc',Unsuccessful:'#ff9797',Correct:'#80e2cc',Wrong:'#ff9797',Inconclusive:'#a0afc1',P2U:'#89bfff',P2P:'#eab76b',Unknown:'#a0afc1'};
- const seriesColor=(label,i,dim)=>['external','internal','target'].includes(dim)&&outcomeColors[label]?outcomeColors[label]:chartColors[i%chartColors.length];
+ const outcomeColors={Unfavorable:'#ff9797',Successful:'#80e2cc',Unsuccessful:'#ff9797',Correct:'#80e2cc',Wrong:'#ff9797',Inconclusive:'#a0afc1',P2U:'#89bfff',P2P:'#eab76b',Unknown:'#a0afc1'};
+ const seriesColor=(label,i,dim)=>['external','internal','target','playerOutcome'].includes(dim)&&outcomeColors[label]?outcomeColors[label]:chartColors[i%chartColors.length];
  function renderSliceCharts(rows){
   const mode=$('sliceChartMode').value,measure=mode==='measure'?$('sliceChartMeasure').value:'',row=$('sliceChartRow').value,series=$('sliceChartSeries').value;
   $('sliceMeasureWrap').hidden=!measure;
@@ -138,34 +138,34 @@
   document.querySelectorAll('[data-dash-topics]').forEach(e=>e.hidden=!e.dataset.dashTopics.split(' ').includes(activeTheme));
   const rows=A.thematicRows(base,activeTheme,el.value,combinedMode).rows,m=A.metrics(rows);scopedAngles=rows;
   $('dashAngleSourceNote').textContent=combinedMode?(combinedLoadedAt?'Combined · '+rows.length+' observations in scope · '+rows.filter(r=>r.source==='Google Sheets').length+' supplementary. ':'Combined not loaded. ')+combinedError+' Unknown date/table excluded by specific filters; unknown outcomes excluded from decision rates. Player/team tabs use subject attribution; provisional links remain candidates. Pending reviews excluded.':'Original TTR Log records only; player/team tabs use challenger attribution.';
-  const tg=A.thematicGroups(rows,activeTheme,combinedMode);if(activeTheme==='umpire'){for(const g of tg){g.conclusiveCalls=g.officialConfirmed+g.officialOverturned;g.dei=A.decisionEfficiency(g);}tg.sort((a,b)=>(a.dei===null)-(b.dei===null)||(b.dei??0)-(a.dei??0)||b.conclusiveCalls-a.conclusiveCalls||a.label.localeCompare(b.label));}
-  const cols=activeTheme==='umpire'?[['label',def.entity],['total','Challenges'],['conclusiveCalls','Calls (n)'],['officialConfirmed','Correct'],['officialOverturned','Wrong'],['inconclusive','Inconclusive'],[r=>rate(r.officialRate),'Correct / conclusive'],['dei','DEI']]:[['label',def.entity],['total','Challenges'],['official','P2U'],['p2p','P2P'],['successful','Successful'],['unsuccessful','Unsuccessful'],['inconclusive','Inconclusive'],[r=>r.successful+r.unsuccessful?(100*r.successful/(r.successful+r.unsuccessful)).toFixed(1)+'% ('+r.successful+'/'+(r.successful+r.unsuccessful)+')':'—','Successful / conclusive']];
+  const tg=A.thematicGroups(rows,activeTheme,combinedMode);if(activeTheme==='umpire'){for(const g of tg){g.dei=A.decisionEfficiency(g);}tg.sort((a,b)=>(a.dei===null)-(b.dei===null)||(b.dei??0)-(a.dei??0)||b.officialRetentionRate.d-a.officialRetentionRate.d||a.label.localeCompare(b.label));}
+  const cols=activeTheme==='umpire'?[['label',def.entity],['total','Calls'],['officialRetained','Correct'],['officialOverturned','Wrong'],[r=>rate(r.officialRetentionRate),'Correct / known outcome'],['dei','DEI']]:[['label',def.entity],['total','Challenges'],['official','P2U'],['p2p','P2P'],['successful','Successful'],['unsuccessful','Unsuccessful'],['inconclusive','Inconclusive'],[r=>r.successful+r.unsuccessful?(100*r.successful/(r.successful+r.unsuccessful)).toFixed(1)+'% ('+r.successful+'/'+(r.successful+r.unsuccessful)+')':'—','Successful / conclusive']];
   table('dashThemeSummary',cols,tg);$('dashDeiNote').hidden=activeTheme!=='umpire';
   const matrix=A.crossTab(rows,def.dimension,'aspect');
   table('dashThemeAspects',[['label',def.entity],...matrix.columns.map((c,i)=>[r=>r.values[i],c]),['total','Total']],matrix.rows);
   $('dashThemeAspectMatrix').hidden=activeTheme==='aspect';
 
   const stamp=combinedMode?combinedLoadedAt:loadedAt;$('dashUpdated').textContent=stamp?'Supabase · Last successful refresh: '+stamp.toLocaleString('en-GB',{timeZone:'Asia/Shanghai',hourCycle:'h23'})+' (UTC+8)':'Supabase · Waiting for first successful load';
-  const cards=[[combinedMode?'Total observations':'Total challenges',m.total,combinedMode?'Original + reconciled supplementary':'All recorded reviews'],['Service-related',percent(m.serviceRate),m.service+' / '+m.total+' reviews'],['U/AU decisions confirmed',percent(m.officialRate),m.officialRate.n+' / '+m.officialRate.d+' conclusive calls'],['P2P challenges successful',percent(m.p2pRate),m.p2pRate.n+' / '+m.p2pRate.d+' conclusive P2P'],['U/AU challenges',m.official,'Including inconclusive'],['P2P challenges',m.p2p,'Including inconclusive'],['Inconclusive',m.inconclusive,'Excluded from decision rates'],['Successful challenges',m.successful,'U/AU and P2P combined'],['Unknown outcome',m.unknownOutcome,'Not included in decision rates'],['Unknown target',m.unknownTarget,'Not attributed to P2U or P2P']];
+  const cards=[[combinedMode?'Total observations':'Total challenges',m.total,combinedMode?'Original + reconciled supplementary':'All recorded reviews'],['Service-related',percent(m.serviceRate),m.service+' / '+m.total+' reviews'],['U/AU decisions retained',percent(m.officialRetentionRate),m.officialRetentionRate.n+' / '+m.officialRetentionRate.d+' known outcomes'],['P2P challenges successful',percent(m.p2pRate),m.p2pRate.n+' / '+m.p2pRate.d+' conclusive P2P'],['U/AU challenges',m.official,'Including inconclusive'],['P2P challenges',m.p2p,'Including inconclusive'],['Inconclusive',m.inconclusive,'Initial call retained; unfavorable to challenger'],['Successful challenges',m.successful,'U/AU and P2P combined'],['Unknown outcome',m.unknownOutcome,'Not included in decision rates'],['Unknown target',m.unknownTarget,'Not attributed to P2U or P2P']];
   $('dashKpis').innerHTML=cards.map(([label,value,detail])=>'<div class="dash-kpi"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></div>').join('');
   const dateGroups=A.group(rows,r=>r.day||'Unknown date').sort((a,b)=>a.label.localeCompare(b.label));
   // Include scheduled dates with zero reviews, without representing them as completed matches.
   const dates=[...new Set(matches.filter(m=>(!filters.day||m.match_date===filters.day)&&(!filters.table||String(m.table_number)===filters.table)).map(m=>m.match_date))].sort();
   for(const d of dates)if(!dateGroups.some(g=>g.label===d))dateGroups.push({label:d,...A.metrics([])});
   dateGroups.sort((a,b)=>a.label.localeCompare(b.label));
-  const columns=[['label','Date'],['total','Total'],['official','U/AU'],['p2p','P2P'],['inconclusive','Inconclusive'],[r=>rate(r.officialRate),'U/AU confirmed'],[r=>rate(r.p2pRate),'P2P successful']];
+  const columns=[['label','Date'],['total','Total'],['official','U/AU'],['p2p','P2P'],['inconclusive','Inconclusive'],[r=>rate(r.officialRetentionRate),'U/AU retained'],[r=>rate(r.p2pRate),'P2P successful']];
   table('dashDaily',columns,dateGroups);
   const aspects=A.group(rows,'aspect').sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label));
   $('dashAspectBars').innerHTML=aspects.map(g=>'<div class="dash-aspect-row"><span>'+esc(g.label)+'</span><div class="dash-track"><i style="width:'+100*g.total/Math.max(1,m.total)+'%"></i></div><b>'+g.total+'</b></div>').join('');
-  table('dashAspects',[['label','Challenge aspect'],['total','Total'],['officialConfirmed','U/AU confirmed'],['officialOverturned','U/AU overturned'],['p2pCorrect','P2P successful'],['p2pIncorrect','P2P unsuccessful'],['inconclusive','Inconclusive']],aspects);
+  table('dashAspects',[['label','Challenge aspect'],['total','Total'],['officialRetained','U/AU retained'],['officialOverturned','U/AU overturned'],['p2pCorrect','P2P successful'],['p2pIncorrect','P2P unsuccessful'],['inconclusive','Inconclusive']],aspects);
   const officials=A.group(rows.filter(r=>r.challenge_target==='official'),r=>r.callerName||'Unknown calling official').sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label));
-  table('dashOfficials',[['label','Calling official'],['total','Challenges'],['officialConfirmed','Confirmed'],['officialOverturned','Overturned'],['inconclusive','Inconclusive'],[r=>rate(r.officialRate),'Confirmed / conclusive']],officials);
+  table('dashOfficials',[['label','Calling official'],['total','Calls'],['officialRetained','Correct'],['officialOverturned','Wrong'],[r=>rate(r.officialRetentionRate),'Correct / known outcome']],officials);
   const p2p=A.group(rows.filter(r=>r.challenge_target==='opponent'),'aspect').sort((a,b)=>b.total-a.total);
   table('dashP2P',[['label','Challenge aspect'],['total','P2P'],['p2pCorrect','Successful'],['p2pIncorrect','Unsuccessful'],['inconclusive','Inconclusive'],[r=>rate(r.p2pRate),'Success rate']],p2p);
   const measures=[{label:'Service toss angle (°)',values:A.observations(scopedAngles,'angle').map(r=>r.value),fault:v=>v>30},{label:'Service toss height (cm)',values:rows.filter(r=>Number(r.challenge_type_id)===3&&r.conclusive&&r.height!==null).map(r=>r.height),fault:v=>v<16}].map(x=>({label:x.label,n:x.values.length,faults:x.values.filter(x.fault).length,min:x.values.length?Math.min(...x.values).toFixed(2):'—',max:x.values.length?Math.max(...x.values).toFixed(2):'—',mean:x.values.length?(x.values.reduce((s,v)=>s+v,0)/x.values.length).toFixed(2):'—'}));
   table('dashService',[['label','Measurement'],['n','Measured'],['faults','Beyond legal limit'],['min','Min'],['max','Max'],['mean','Mean']],measures);
   const players=A.group(rows,combinedMode?'subjectName':'challengerName').sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label));
-  table('dashPlayers',[['label',combinedMode?'Subject player':'Challenger'],['total','Challenges'],['successful','Successful'],['unsuccessful','Unsuccessful'],['inconclusive','Inconclusive']],players);
+  table('dashPlayers',[['label',combinedMode?'Subject player':'Challenger'],['total','Challenges'],['successful','Successful'],['playerUnfavorable','Unfavorable']],players);
   const recent=rows.filter(r=>r.created_at).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,10);
   table('dashRecent',[['day','Date'],['table','Table'],[r=>[r.teamA,r.teamB].filter(Boolean).join(' / '),'Match'],['challengerName','Challenger'],['aspect','Aspect'],[r=>r.challenge_target==='opponent'?'P2P':r.callerName||'Unknown','Caller'],['outcome','Outcome']],recent);
   window.renderTTRResearch(rows);
