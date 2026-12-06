@@ -185,3 +185,6 @@ Umpire Selected slice summary adds Calls (n) and DEI, a statistically grounded i
 
 ## v0.7.36 — Call retention convention
 Umpire Selected slice summary: Calls, Correct, Wrong, Correct / known outcome and DEI. Correct is an original P2U call retained (unsuccessful or inconclusive); Wrong is a successful P2U challenge. Unknown outcomes count in Calls but not DEI or retention denominator. Raw inconclusive outcomes remain unchanged and visible in recorded-outcome analytics; measurements still exclude inconclusive. Challenger outcome groups unsuccessful and inconclusive as unfavorable. DEI methodology page updated without revealing exact method. No database changes.
+
+## v0.7.37 — Separate inconclusive display
+Umpire summary and calling-official table display Correct, Wrong and Inconclusive separately. DEI and Retained / known outcome continue to count inconclusive P2U calls as retained. No change to calculation or database. Unknown outcomes remain in Calls but are excluded from rates and DEI.

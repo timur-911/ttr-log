@@ -11,20 +11,20 @@
  const themeDefs={umpire:{label:'Umpire',dimension:'official',entity:'Calling official',outcome:'internal'},aspect:{label:'Aspect',dimension:'aspect',entity:'Challenge aspect',outcome:'external'},team:{label:'Team',dimension:'team',entity:'Challenger team',outcome:'external'},player:{label:'Player',dimension:'challenger',entity:'Challenger',outcome:'external'}};
 
  const barTables=new Set(['dashThemeSummary','dashThemeAspects','dashSliceTable','dashDaily','dashAspects','dashOfficials','dashP2P','dashPlayers','labBins','labGroups','labQuartileGroups','dashQuality']);
- const countKeys=new Set(['officialRetained','playerUnfavorable','total','official','p2p','officialConfirmed','officialOverturned','p2pCorrect','p2pIncorrect','successful','unsuccessful','inconclusive','n','legal','fault','count']);
+ const countKeys=new Set(['officialInconclusive','officialRetained','playerUnfavorable','total','official','p2p','officialConfirmed','officialOverturned','p2pCorrect','p2pIncorrect','successful','unsuccessful','inconclusive','n','legal','fault','count']);
  function barKind(host,col,i){
   if(!barTables.has(host)||i===0)return null;
   const [key,label]=col;
   if(host==='dashThemeSummary'&&key==='dei')return 'index';
   if(typeof key==='string'&&countKeys.has(key))return 'count';
   if(['dashThemeAspects','dashSliceTable'].includes(host)&&typeof key==='function')return 'count';
-  if(typeof key==='function'&&/^(?:Correct \/ known outcome|Correct \/ conclusive|Confirmed \/ conclusive|Successful \/ conclusive|U\/AU retained|U\/AU confirmed|P2P successful|Success rate|Fault share)$/.test(label))return 'rate';
+  if(typeof key==='function'&&/^(?:Retained \/ known outcome|Correct \/ known outcome|Correct \/ conclusive|Confirmed \/ conclusive|Successful \/ conclusive|U\/AU retained|U\/AU confirmed|P2P successful|Success rate|Fault share)$/.test(label))return 'rate';
   return null;
  }
  function barColor(key,label){
-  if(/^(?:officialConfirmed|p2pCorrect|successful|legal)$/.test(key)||/^(?:Correct|Confirmed|Successful|Legal|Correct \/ known outcome|Correct \/ conclusive|Confirmed \/ conclusive|Successful \/ conclusive|U\/AU retained|U\/AU confirmed|P2P successful|Success rate)$/.test(label))return 'positive';
+  if(/^(?:officialConfirmed|p2pCorrect|successful|legal)$/.test(key)||/^(?:Correct|Confirmed|Successful|Legal|Retained \/ known outcome|Correct \/ known outcome|Correct \/ conclusive|Confirmed \/ conclusive|Successful \/ conclusive|U\/AU retained|U\/AU confirmed|P2P successful|Success rate)$/.test(label))return 'positive';
   if(/^(?:officialOverturned|p2pIncorrect|unsuccessful|fault)$/.test(key)||/^(?:Wrong|Overturned|Unsuccessful|Fault|Fault share)$/.test(label))return 'negative';
-  if(key==='inconclusive'||label==='Inconclusive')return 'neutral';
+  if(key==='inconclusive'||key==='officialInconclusive'||label==='Inconclusive')return 'neutral';
   if(key==='p2p'||label==='P2P')return 'p2p';
   return 'default';
  }
@@ -139,7 +139,7 @@
   const rows=A.thematicRows(base,activeTheme,el.value,combinedMode).rows,m=A.metrics(rows);scopedAngles=rows;
   $('dashAngleSourceNote').textContent=combinedMode?(combinedLoadedAt?'Combined · '+rows.length+' observations in scope · '+rows.filter(r=>r.source==='Google Sheets').length+' supplementary. ':'Combined not loaded. ')+combinedError+' Unknown date/table excluded by specific filters; unknown outcomes excluded from decision rates. Player/team tabs use subject attribution; provisional links remain candidates. Pending reviews excluded.':'Original TTR Log records only; player/team tabs use challenger attribution.';
   const tg=A.thematicGroups(rows,activeTheme,combinedMode);if(activeTheme==='umpire'){for(const g of tg){g.dei=A.decisionEfficiency(g);}tg.sort((a,b)=>(a.dei===null)-(b.dei===null)||(b.dei??0)-(a.dei??0)||b.officialRetentionRate.d-a.officialRetentionRate.d||a.label.localeCompare(b.label));}
-  const cols=activeTheme==='umpire'?[['label',def.entity],['total','Calls'],['officialRetained','Correct'],['officialOverturned','Wrong'],[r=>rate(r.officialRetentionRate),'Correct / known outcome'],['dei','DEI']]:[['label',def.entity],['total','Challenges'],['official','P2U'],['p2p','P2P'],['successful','Successful'],['unsuccessful','Unsuccessful'],['inconclusive','Inconclusive'],[r=>r.successful+r.unsuccessful?(100*r.successful/(r.successful+r.unsuccessful)).toFixed(1)+'% ('+r.successful+'/'+(r.successful+r.unsuccessful)+')':'—','Successful / conclusive']];
+  const cols=activeTheme==='umpire'?[['label',def.entity],['total','Calls'],['officialConfirmed','Correct'],['officialOverturned','Wrong'],['officialInconclusive','Inconclusive'],[r=>rate(r.officialRetentionRate),'Retained / known outcome'],['dei','DEI']]:[['label',def.entity],['total','Challenges'],['official','P2U'],['p2p','P2P'],['successful','Successful'],['unsuccessful','Unsuccessful'],['inconclusive','Inconclusive'],[r=>r.successful+r.unsuccessful?(100*r.successful/(r.successful+r.unsuccessful)).toFixed(1)+'% ('+r.successful+'/'+(r.successful+r.unsuccessful)+')':'—','Successful / conclusive']];
   table('dashThemeSummary',cols,tg);$('dashDeiNote').hidden=activeTheme!=='umpire';
   const matrix=A.crossTab(rows,def.dimension,'aspect');
   table('dashThemeAspects',[['label',def.entity],...matrix.columns.map((c,i)=>[r=>r.values[i],c]),['total','Total']],matrix.rows);
@@ -159,7 +159,7 @@
   $('dashAspectBars').innerHTML=aspects.map(g=>'<div class="dash-aspect-row"><span>'+esc(g.label)+'</span><div class="dash-track"><i style="width:'+100*g.total/Math.max(1,m.total)+'%"></i></div><b>'+g.total+'</b></div>').join('');
   table('dashAspects',[['label','Challenge aspect'],['total','Total'],['officialRetained','U/AU retained'],['officialOverturned','U/AU overturned'],['p2pCorrect','P2P successful'],['p2pIncorrect','P2P unsuccessful'],['inconclusive','Inconclusive']],aspects);
   const officials=A.group(rows.filter(r=>r.challenge_target==='official'),r=>r.callerName||'Unknown calling official').sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label));
-  table('dashOfficials',[['label','Calling official'],['total','Calls'],['officialRetained','Correct'],['officialOverturned','Wrong'],[r=>rate(r.officialRetentionRate),'Correct / known outcome']],officials);
+  table('dashOfficials',[['label','Calling official'],['total','Calls'],['officialConfirmed','Correct'],['officialOverturned','Wrong'],['officialInconclusive','Inconclusive'],[r=>rate(r.officialRetentionRate),'Retained / known outcome']],officials);
   const p2p=A.group(rows.filter(r=>r.challenge_target==='opponent'),'aspect').sort((a,b)=>b.total-a.total);
   table('dashP2P',[['label','Challenge aspect'],['total','P2P'],['p2pCorrect','Successful'],['p2pIncorrect','Unsuccessful'],['inconclusive','Inconclusive'],[r=>rate(r.p2pRate),'Success rate']],p2p);
   const measures=[{label:'Service toss angle (°)',values:A.observations(scopedAngles,'angle').map(r=>r.value),fault:v=>v>30},{label:'Service toss height (cm)',values:rows.filter(r=>Number(r.challenge_type_id)===3&&r.conclusive&&r.height!==null).map(r=>r.height),fault:v=>v<16}].map(x=>({label:x.label,n:x.values.length,faults:x.values.filter(x.fault).length,min:x.values.length?Math.min(...x.values).toFixed(2):'—',max:x.values.length?Math.max(...x.values).toFixed(2):'—',mean:x.values.length?(x.values.reduce((s,v)=>s+v,0)/x.values.length).toFixed(2):'—'}));
