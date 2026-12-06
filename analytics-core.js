@@ -5,6 +5,19 @@
  const serviceIds=new Set([3,4,5,6,7,10]);
  const pct=(n,d)=>d?100*n/d:null;
  const ratio=(n,d)=>d?{n,d,pct:pct(n,d)}:{n,d,pct:null};
+ const DEI_Z=1.96;
+ function wilson(correct,wrong){
+  if(!Number.isSafeInteger(correct)||!Number.isSafeInteger(wrong)||correct<0||wrong<0||!Number.isSafeInteger(correct+wrong))return null;
+  const n=correct+wrong;if(!n)return null;
+  const p=correct/n,z=DEI_Z,z2=z*z,den=1+z2/n;
+  const center=(p+z2/(2*n))/den,margin=z*Math.sqrt(p*(1-p)/n+z2/(4*n*n))/den;
+  return {n,accuracy:100*p,lower:correct===0?0:100*Math.max(0,center-margin),upper:wrong===0?100:100*Math.min(1,center+margin)};
+ }
+ function decisionEfficiency(group){
+  if(!group.label||group.label==='Unknown calling official')return null;
+  const result=wilson(group.officialConfirmed,group.officialOverturned);
+  return result?result.lower:null;
+ }
  function normalizeReviews(reviews,matches,officials,players,types,entries=[]){
   const index=items=>new Map(items.map(x=>[key(x.id),x]));
   const m=index(matches),o=index(officials),p=index(players),t=index(types),e=new Map(entries.map(x=>[key(x.player_id),x.team_code]));
@@ -126,5 +139,5 @@
   const scoped=thematicRows(rows,tab,'',subjectMode);
   return group(scoped.rows,dimensions[scoped.dim]).sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label));
  }
- root.TTRAnalytics={normalizeObservations,normalizeCombinedAngles,normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups,sliceChartData,thematicRows,thematicGroups};
+ root.TTRAnalytics={wilson,decisionEfficiency,normalizeObservations,normalizeCombinedAngles,normalizeReviews,filterRows,metrics,group,quality,dimensions,crossTab,measures,measureRows,observations,describe,distribution,measureGroups,sliceChartData,thematicRows,thematicGroups};
 })(typeof window!=='undefined'?window:globalThis);

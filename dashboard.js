@@ -11,10 +11,11 @@
  const themeDefs={umpire:{label:'Umpire',dimension:'official',entity:'Calling official',outcome:'internal'},aspect:{label:'Aspect',dimension:'aspect',entity:'Challenge aspect',outcome:'external'},team:{label:'Team',dimension:'team',entity:'Challenger team',outcome:'external'},player:{label:'Player',dimension:'challenger',entity:'Challenger',outcome:'external'}};
 
  const barTables=new Set(['dashThemeSummary','dashThemeAspects','dashSliceTable','dashDaily','dashAspects','dashOfficials','dashP2P','dashPlayers','labBins','labGroups','labQuartileGroups','dashQuality']);
- const countKeys=new Set(['total','official','p2p','officialConfirmed','officialOverturned','p2pCorrect','p2pIncorrect','successful','unsuccessful','inconclusive','n','legal','fault','count']);
+ const countKeys=new Set(['conclusiveCalls','total','official','p2p','officialConfirmed','officialOverturned','p2pCorrect','p2pIncorrect','successful','unsuccessful','inconclusive','n','legal','fault','count']);
  function barKind(host,col,i){
   if(!barTables.has(host)||i===0)return null;
   const [key,label]=col;
+  if(host==='dashThemeSummary'&&key==='dei')return 'index';
   if(typeof key==='string'&&countKeys.has(key))return 'count';
   if(['dashThemeAspects','dashSliceTable'].includes(host)&&typeof key==='function')return 'count';
   if(typeof key==='function'&&/^(?:Correct \/ conclusive|Confirmed \/ conclusive|Successful \/ conclusive|U\/AU confirmed|P2P successful|Success rate|Fault share)$/.test(label))return 'rate';
@@ -28,6 +29,7 @@
   return 'default';
  }
  function barValue(value,kind){
+  if(kind==='index')return typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100?value:null;
   if(kind==='count')return typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
   if(kind==='rate'){const match=String(value).match(/^(\d+(?:\.\d+)?)%/);return match&&Number(match[1])<=100?Number(match[1]):null;}
   return null;
@@ -39,12 +41,12 @@
   // Exclude the explicit cross-tab grand-total row from the shared count scale.
   const isTotal=(r,i)=>host==='dashSliceTable'&&i===data.length-1&&r.label==='Total';
   const max=Math.max(1,...cells.flatMap((row,i)=>isTotal(data[i],i)?[]:row.map((v,j)=>kinds[j]==='count'?barValue(v,'count')??0:0)));
-  $(host).innerHTML='<table><thead><tr>'+columns.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+cells.map((row,i)=>'<tr'+(isTotal(data[i],i)?' class="dash-total-row"':'')+'>'+row.map((v,j)=>{
+  $(host).innerHTML='<table><thead><tr>'+columns.map(c=>host==='dashThemeSummary'&&c[0]==='dei'?'<th aria-sort="descending">DEI ↓ <a class="dei-info" href="dei.html" target="_blank" rel="noopener" aria-label="Decision Efficiency Index: 95% Wilson lower bound. Open methodology and calculator (new tab)." title="Decision Efficiency Index: lower bound of the two-sided 95% Wilson interval for correct calls. Click for methodology and calculator.">i</a></th>':'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+cells.map((row,i)=>'<tr'+(isTotal(data[i],i)?' class="dash-total-row"':'')+'>'+row.map((v,j)=>{
    const kind=kinds[j],n=barValue(v,kind);
-   if(n===null||isTotal(data[i],i))return '<td>'+esc(v)+'</td>';
-   const scale=kind==='rate'?100:max,width=100*n/scale,color=barColor(columns[j][0],columns[j][1]);
-   return '<td><div class="dash-cell-bar"><span class="dash-cell-value">'+esc(v)+'</span><span class="dash-cell-track" aria-hidden="true" title="'+esc('Scale: 0–'+scale+(kind==='rate'?'%':''))+'"><i class="dash-cell-fill '+color+'" style="width:'+width+'%"></i></span></div></td>';
-  }).join('')+'</tr>').join('')+'</tbody></table>'+(kinds.some(Boolean)?'<p class="dash-bar-note muted">Bars: counts share a 0–'+max+' scale in this table; rates use 0–100%. Grand totals excluded from count scale.</p>':'');
+   if(n===null||isTotal(data[i],i))return '<td>'+esc(kind==='index'?'—':v)+'</td>';
+   const scale=kind==='rate'||kind==='index'?100:max,width=100*n/scale,color=kind==='index'?'positive':barColor(columns[j][0],columns[j][1]);
+   return '<td><div class="dash-cell-bar"><span class="dash-cell-value">'+esc(kind==='index'?v.toFixed(2):v)+'</span><span class="dash-cell-track" aria-hidden="true" title="'+esc('Scale: 0–'+scale+(kind==='rate'?'%':''))+'"><i class="dash-cell-fill '+color+'" style="width:'+width+'%"></i></span></div></td>';
+  }).join('')+'</tr>').join('')+'</tbody></table>'+(kinds.some(Boolean)?'<p class="dash-bar-note muted">Bars: counts share a 0–'+max+' scale in this table; rates use 0–100%; DEI uses 0–100. Grand totals excluded from count scale.</p>':'');
  }
 
  function renderAspectExplorer(rows){
@@ -136,9 +138,9 @@
   document.querySelectorAll('[data-dash-topics]').forEach(e=>e.hidden=!e.dataset.dashTopics.split(' ').includes(activeTheme));
   const rows=A.thematicRows(base,activeTheme,el.value,combinedMode).rows,m=A.metrics(rows);scopedAngles=rows;
   $('dashAngleSourceNote').textContent=combinedMode?(combinedLoadedAt?'Combined · '+rows.length+' observations in scope · '+rows.filter(r=>r.source==='Google Sheets').length+' supplementary. ':'Combined not loaded. ')+combinedError+' Unknown date/table excluded by specific filters; unknown outcomes excluded from decision rates. Player/team tabs use subject attribution; provisional links remain candidates. Pending reviews excluded.':'Original TTR Log records only; player/team tabs use challenger attribution.';
-  const tg=A.thematicGroups(rows,activeTheme,combinedMode);
-  const cols=activeTheme==='umpire'?[['label',def.entity],['total','Challenges'],['officialConfirmed','Correct'],['officialOverturned','Wrong'],['inconclusive','Inconclusive'],[r=>rate(r.officialRate),'Correct / conclusive']]:[['label',def.entity],['total','Challenges'],['official','P2U'],['p2p','P2P'],['successful','Successful'],['unsuccessful','Unsuccessful'],['inconclusive','Inconclusive'],[r=>r.successful+r.unsuccessful?(100*r.successful/(r.successful+r.unsuccessful)).toFixed(1)+'% ('+r.successful+'/'+(r.successful+r.unsuccessful)+')':'—','Successful / conclusive']];
-  table('dashThemeSummary',cols,tg);
+  const tg=A.thematicGroups(rows,activeTheme,combinedMode);if(activeTheme==='umpire'){for(const g of tg){g.conclusiveCalls=g.officialConfirmed+g.officialOverturned;g.dei=A.decisionEfficiency(g);}tg.sort((a,b)=>(a.dei===null)-(b.dei===null)||(b.dei??0)-(a.dei??0)||b.conclusiveCalls-a.conclusiveCalls||a.label.localeCompare(b.label));}
+  const cols=activeTheme==='umpire'?[['label',def.entity],['total','Challenges'],['conclusiveCalls','Calls (n)'],['officialConfirmed','Correct'],['officialOverturned','Wrong'],['inconclusive','Inconclusive'],[r=>rate(r.officialRate),'Correct / conclusive'],['dei','DEI']]:[['label',def.entity],['total','Challenges'],['official','P2U'],['p2p','P2P'],['successful','Successful'],['unsuccessful','Unsuccessful'],['inconclusive','Inconclusive'],[r=>r.successful+r.unsuccessful?(100*r.successful/(r.successful+r.unsuccessful)).toFixed(1)+'% ('+r.successful+'/'+(r.successful+r.unsuccessful)+')':'—','Successful / conclusive']];
+  table('dashThemeSummary',cols,tg);$('dashDeiNote').hidden=activeTheme!=='umpire';
   const matrix=A.crossTab(rows,def.dimension,'aspect');
   table('dashThemeAspects',[['label',def.entity],...matrix.columns.map((c,i)=>[r=>r.values[i],c]),['total','Total']],matrix.rows);
   $('dashThemeAspectMatrix').hidden=activeTheme==='aspect';

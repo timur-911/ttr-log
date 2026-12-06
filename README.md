@@ -179,3 +179,6 @@ Treat SIN and SGP as equivalent association codes for official matching in all s
 
 ## v0.7.33 — Unified Dashboard source
 Dashboard defaults to `public.ttr_analytics_observations` (security-invoker view), combining all original reviews and reconciled supplemental observations. Pending records remain excluded. The original-data switch applies to the whole Dashboard. In Combined mode player/team tabs use subject attribution (provisional unique-angle links labelled), while original mode preserves challenger attribution. Unknown target, outcome, date and table are not imputed; decision rates use known conclusive outcomes only. Recent records exclude unknown timestamps. The separate Statistics angle visualization and journal/export remain unchanged. No silent fallback on failed refresh.
+
+## v0.7.34 — Decision Efficiency Index
+Umpire Selected slice summary adds Calls (n) and DEI, the lower endpoint of the two-sided 95% Wilson score interval (z=1.96) multiplied by 100. Ranked by unrounded DEI descending; ties by conclusive calls descending and name. Unknown official and n=0 return no index. P2P, inconclusive and unknown outcomes excluded. Info link opens `dei.html`, a standalone English methodology page with calculator using the same `TTRAnalytics.wilson` implementation. No database changes. DEI describes reviewed calls, not total officiating performance.
