@@ -84,7 +84,7 @@ async function fetchReviews(allowCache=false){return Promise.allSettled([dataset
 function applyReviews([native,combined,unified]){if(native.status==='rejected')throw native.reason;reviews=native.value.data;reviewsLoadedAt=new Date(native.value.at);if(page==='statistics'&&combined.status==='fulfilled'){combinedAngles=combined.value.data;combinedAnglesLoadedAt=new Date(combined.value.at);combinedAnglesError='';}else if(page==='statistics'){combinedAnglesError='Combined source refresh failed; '+(combinedAngles===null?'no combined data loaded.':'last successful combined data retained.');console.warn('Combined angle refresh failed',combined.reason?.message);}if(page==='dashboard'&&unified.status==='fulfilled'){combinedObservations=unified.value.data;combinedObservationsLoadedAt=new Date(unified.value.at);combinedObservationsError='';}else if(page==='dashboard'){combinedObservationsError='Combined Dashboard refresh failed; '+(combinedObservations===null?'no combined data loaded.':'last successful combined data retained.');console.warn('Combined Dashboard refresh failed',unified.reason?.message);}}
 async function loadReviews(allowCache=false,renderNow=true){const seq=++reviewLoadSequence;const result=await fetchReviews(allowCache);if(leaving||seq!==reviewLoadSequence)return;applyReviews(result);if(renderNow)render();}
 let workspaceFetch=null,refreshPending=false;
-async function fetchWorkspace(allowCache=false){
+async function fetchWorkspace(allowCache=false,requireCombined=false){
  if(workspaceFetch)return workspaceFetch;
  const seq=++reviewLoadSequence;
  const task=(async()=>{
@@ -94,6 +94,8 @@ async function fetchWorkspace(allowCache=false){
   if(refsResult.status==='rejected')throw refsResult.reason;
   if(reviewsResult.status==='rejected')throw reviewsResult.reason;
   if(reviewsResult.value[0].status==='rejected')throw reviewsResult.value[0].reason;
+  const optional=page==='dashboard'?reviewsResult.value[2]:page==='statistics'?reviewsResult.value[1]:null;
+  if(requireCombined&&optional?.status==='rejected')throw optional.reason;
   applyRefs(refsResult.value);applyReviews(reviewsResult.value);return true;
  })();
  workspaceFetch=task;
@@ -117,7 +119,7 @@ function revalidateWorkspace(){
  const task=(async()=>{
   try{
    // Normal TTL mode: only expired/missing datasets reach the network.
-   if(!await fetchWorkspace(true)||leaving||cycle!==authCycle)return false;
+   if(!await fetchWorkspace(true,true)||leaving||cycle!==authCycle)return false;
    if(combinedRefreshError())throw Error(combinedRefreshError());
    staleDatasets.clear();render();
    status('Updated · '+reviews.length+' saved reviews · '+(reviewsLoadedAt?.toLocaleTimeString()||''));
@@ -143,12 +145,12 @@ function refreshWorkspace(){
    if(swrTask)await swrTask;
    if(leaving)return false;
    cacheUsed=false;
-   if(!await fetchWorkspace(false)||leaving)return false;
+   if(!await fetchWorkspace(false,true)||leaving)return false;
    render();
    if(combinedRefreshError()){swrWarning='Combined refresh failed. Last available data retained. Use Refresh.';freshnessNote();throw Error(combinedRefreshError());}
    staleDatasets.clear();swrWarning='';freshnessNote();
    status('Refreshed · '+reviews.length+' saved reviews');return true;
-  }finally{refreshPending=false;}
+  }catch(e){if(!leaving){swrWarning='Refresh failed. Last available data retained. Use Refresh. '+(e.message||'');freshnessNote();}throw e;}finally{refreshPending=false;}
  })();
  manualRefreshTask=task;
  void task.then(()=>{if(manualRefreshTask===task)manualRefreshTask=null;},()=>{if(manualRefreshTask===task)manualRefreshTask=null;});
