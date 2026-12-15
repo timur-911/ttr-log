@@ -15,6 +15,9 @@ function canEditReview(record){return !leaving&&!authorizationChecking&&permissi
 function requirePermission(permission,record){if(!accessValidated||!workspaceReady||!can(permission,record))throw Error('Access denied.');}
 function requireEdit(record){if(!accessValidated||!workspaceReady||!canEditReview(record))throw Error('Access denied.');}
 function defaultPage(){return pageUrls[permissions?.landing(permissionContext)||'journal'];}
+function applyRoleUI(){const view=window.TTRRoleUI.describe(permissionContext);$('identity').textContent=user.email+' · '+view.name+' · Chengdu 2026';$('accessMode').textContent=view.note;$('accessMode').hidden=!view.note;window.TTRRoleUI.applyNavigation(document.querySelector('#app nav'),permissionContext);if(page==='entry')$('scheduleEdit').hidden=!can('schedule.manage');}
+function redirectDenied(message,destination=defaultPage()){try{sessionStorage.setItem('ttr-access-notice',JSON.stringify({userId:user.id,destination,message}));}catch{}clearDataCache();leaving=true;location.replace(destination);}
+function consumeAccessNotice(){try{const raw=sessionStorage.getItem('ttr-access-notice');if(!raw)return;sessionStorage.removeItem('ttr-access-notice');const n=JSON.parse(raw);if(n.userId===user.id&&n.destination===pageUrls[page]&&typeof n.message==='string'){$('accessNotice').textContent=n.message;$('accessNotice').hidden=false;}}catch{}}
 function formFingerprint(){return JSON.stringify([type,editing,...Array.from($('reviewForm').querySelectorAll('input,select,textarea')).filter(e=>e.type!=='file').map(e=>[e.id,e.value,e.checked])]);}
 function markFormClean(){if(page==='entry')formBaseline=formFingerprint();}
 function hasUnsavedForm(){return page==='entry'&&formBaseline!==null&&(busy||formFingerprint()!==formBaseline);}
@@ -40,7 +43,7 @@ function workspaceView(state,message=''){
 }
 function showWorkspaceShell(){
  if(leaving)return;
- $('identity').textContent=`${user.email} · ${role} · Chengdu 2026`;
+ applyRoleUI();consumeAccessNotice();
  workspaceView('loading');
  authView('authenticated');
  perfLog.mark('navigation.ready');
@@ -48,7 +51,7 @@ function showWorkspaceShell(){
 }
 function authView(state,message=''){
  const loadingEl=$('authLoading');
- if(state!=='authenticated'){accessValidated=false;permissionContext=null;workspaceView('closed');}
+ if(state!=='authenticated'){accessValidated=false;permissionContext=null;workspaceView('closed');$('identity').textContent='Chengdu 2026 · Tables 1 & 2';$('accessMode').hidden=true;$('accessMode').textContent='';$('accessNotice').hidden=true;$('accessNotice').textContent='';window.TTRRoleUI.applyNavigation(document.querySelector('#app nav'),null);}
  loadingEl.hidden=state!=='initializing'&&state!=='error';
  $('login').hidden=state!=='unauthenticated';
  $('app').hidden=state!=='authenticated';
@@ -265,7 +268,7 @@ async function checkLoginLogPermission(cycle){
  if(result.error)throw result.error;
  permissionContext=permissions.context(user.id,role,result.data===true);
  canViewLoginLog=can('audit.read');
- $('loginLogTab').hidden=!canViewLoginLog;
+ window.TTRRoleUI.applyNavigation(document.querySelector('#app nav'),permissionContext);
  return canViewLoginLog;
 }
 function launchLoginAudit(cycle){
@@ -435,7 +438,7 @@ async function start(session){
   if(error||!data){clearDataCache();throw Error('Account has no TTR access. Ask the administrator to assign a role.');}
   role=data.role;permissionContext=permissions?.context(user.id,role);
   if(!permissionContext){clearDataCache();throw Error('Unknown or invalid TTR role. Contact the administrator.');}
-  if(page!=='loginLog'&&!permissions.canPage(page,permissionContext)){clearDataCache();leaving=true;location.replace(defaultPage());return;}
+  if(page!=='loginLog'&&!permissions.canPage(page,permissionContext)){redirectDenied('New TTR is not available for your access role. You can view and export records.');return;}
   if(page!=='loginLog')activateDataCache();
   cacheUsed=false;staleDatasets.clear();swrWarning='';swrUpdating=false;freshnessNote();
   // Normal page shell needs a verified profile; Login Log also needs its dedicated RPC.
@@ -444,7 +447,7 @@ async function start(session){
   if(page==='loginLog'){
    const allowed=await checkLoginLogPermission(cycle);
    if(leaving)return;
-   if(!allowed){clearDataCache();leaving=true;location.replace(defaultPage());return;}
+   if(!allowed){redirectDenied('Login Log is available only to the project owner.');return;}
    accessValidated=true;showWorkspaceShell();
    await recordLoginAudit(cycle);
    if(leaving)return;
@@ -463,7 +466,7 @@ async function start(session){
    if(page==='statistics'){statisticsTable=[0,1,2].includes(savedFilters.statisticsTable)?savedFilters.statisticsTable:0;window.restoreAngleState?.(savedFilters);}
    if(page==='entry'){
     const id=new URLSearchParams(location.search).get('edit');
-    if(id){const r=reviews.find(x=>x.id===id);if(r&&canEditReview(r)&&matchBy(r.match_id))edit(id);else{status('Record unavailable or access denied.',true);clearEditUrl();}}
+    if(id){const r=reviews.find(x=>x.id===id);if(r&&canEditReview(r)&&matchBy(r.match_id))edit(id);else{redirectDenied('Record unavailable or you do not have permission to edit it.',pageUrls.journal);return;}}
     markFormClean();
    }
   }
@@ -530,8 +533,8 @@ function filterJournalRows(model,date,table,query){
  const search=query.toLowerCase();
  return model.rows.filter(({row,search:haystack})=>journalDateMatches(row,date)&&(!table||String(row.table_number)===table)&&(!search||haystack.includes(search)));
 }
-function render(){return perfLog.sync('render',renderContent);}
-function renderContent(){if(window.renderTTRDashboard)window.renderTTRDashboard({reviews,matches,officials,players,types,entries,loadedAt:reviewsLoadedAt,combinedAngles,combinedAnglesLoadedAt,combinedAnglesError,combinedObservations,combinedObservationsLoadedAt,combinedObservationsError});if(page==='entry')renderMatchCount();if(page==='statistics')renderStatistics();if(page!=='journal')return;const model=getJournalModel();syncJournalDates(model.dates);let data=perfLog.sync('journal.filter',()=>filterJournalRows(model,v('filterDate'),v('filterTable'),v('search')));$('journalCount').textContent=data.length+' records';let cols=[['created_at','Added (UTC+8)'],['match_date','Date'],['table_number','Table'],['team_a','A'],['team_b','B'],['umpire','Umpire'],['assistant_umpire','AU'],['calling_official','Calling official'],['challenger','Challenger'],['subject_player','Subject'],['challenge_type','Challenge'],['ttr_decision','Decision'],['report_category','Result'],['measured_angle','Angle °'],['measured_height','Height cm'],['individual_match_number','Individual match'],['visibility_aspect','Visibility aspect'],['minimum_ball_visibility','Min. visibility %'],['ball_strike_visibility','Strike visibility %'],['team_match_ttr_total','Team match TTR total'],['team_match_ttr_number','TTR #']];$('journalTable').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c[1]}</th>`).join('')+'<th>Actions</th></tr></thead><tbody>'+data.map(({row:r,added,calling})=>'<tr>'+cols.map(c=>`<td>${esc(c[0]==='created_at'?added:c[0]==='calling_official'?calling:r[c[0]])}</td>`).join('')+`<td>${canEditReview(r)?`<button data-edit="${r.id}">Edit</button>`:''} ${can('review.delete')?`<button data-delete="${r.id}">Delete</button>`:''}</td></tr>`).join('')+'</tbody>';}
+function render(){if(leaving||!accessValidated)return;return perfLog.sync('render',renderContent);}
+function renderContent(){if(window.renderTTRDashboard)window.renderTTRDashboard({reviews,matches,officials,players,types,entries,loadedAt:reviewsLoadedAt,combinedAngles,combinedAnglesLoadedAt,combinedAnglesError,combinedObservations,combinedObservationsLoadedAt,combinedObservationsError});if(page==='entry')renderMatchCount();if(page==='statistics')renderStatistics();if(page!=='journal')return;const model=getJournalModel();syncJournalDates(model.dates);let data=perfLog.sync('journal.filter',()=>filterJournalRows(model,v('filterDate'),v('filterTable'),v('search')));$('journalCount').textContent=data.length+' records';let cols=[['created_at','Added (UTC+8)'],['match_date','Date'],['table_number','Table'],['team_a','A'],['team_b','B'],['umpire','Umpire'],['assistant_umpire','AU'],['calling_official','Calling official'],['challenger','Challenger'],['subject_player','Subject'],['challenge_type','Challenge'],['ttr_decision','Decision'],['report_category','Result'],['measured_angle','Angle °'],['measured_height','Height cm'],['individual_match_number','Individual match'],['visibility_aspect','Visibility aspect'],['minimum_ball_visibility','Min. visibility %'],['ball_strike_visibility','Strike visibility %'],['team_match_ttr_total','Team match TTR total'],['team_match_ttr_number','TTR #']];const showActions=window.TTRRoleUI.showActions(permissionContext);$('journalTable').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c[1]}</th>`).join('')+(showActions?'<th>Actions</th>':'')+'</tr></thead><tbody>'+data.map(({row:r,added,calling})=>'<tr>'+cols.map(c=>`<td>${esc(c[0]==='created_at'?added:c[0]==='calling_official'?calling:r[c[0]])}</td>`).join('')+(showActions?`<td>${window.TTRRoleUI.recordActions(permissionContext,r).edit?`<button type="button" data-edit="${esc(r.id)}">Edit</button>`:''} ${window.TTRRoleUI.recordActions(permissionContext,r).delete?`<button type="button" data-delete="${esc(r.id)}">Delete</button>`:''}</td>`:'')+'</tr>').join('')+'</tbody>';}
 function edit(id){let r=reviewById(id),m=matchBy(r?.match_id);if(!r||!m||!accessValidated||!canEditReview(r))return;resetReview();editing=id;version=r.updated_at;$('day').value=m.match_date;$('table').value=m.table_number;context();$('match').value=m.id;selectMatch();let fields={umpire:'umpire_id',assistant:'assistant_umpire_id',individual:'individual_match_number',discipline:'discipline',challenger:'challenger_id',subject:'subject_player_id',target:'challenge_target',caller:'calling_official',outcome:'outcome',angle:'measured_angle',height:'measured_height',game:'game_number',scoreA:'score_a',scoreB:'score_b',notes:'notes'};selectType(r.challenge_type_id,r.decision_id);$('discipline').value=r.discipline??'';refreshChallengers(false);for(let [a,b] of Object.entries(fields))if(a!=='subject'&&a!=='discipline')$(a).value=r[b]??'';if(r.challenge_type_id===5){$('visStrike').checked=r.visibility_aspect==='strike'||r.ball_strike_visibility!=null;$('visMinimum').checked=!$('visStrike').checked;const val=visibilityAspect()==='strike'?r.ball_strike_visibility:r.minimum_ball_visibility;$('visibility').value=val==null?'':Number(val).toFixed(2);$('visibility').readOnly=false;updateVisibilityLabel();applyVisibilityRule();}$('p2p').checked=r.challenge_target==='opponent';targetChange();if($('p2p').checked)$('subject').value=r.subject_player_id??'';renderMatchCount();$('saveReview').textContent='Update review';$('cancelEdit').hidden=false;tab('entry');}
 async function remove(id){requirePermission('review.delete');if(swrTask)await swrTask;requirePermission('review.delete');if(staleDatasets.size||swrWarning){status('Refresh data before deleting a review.',true);return;}if(!confirm('Permanently delete this review?'))return;let r=reviewById(id);if(!r)return status('Review no longer available. Refresh the journal.',true);let {data,error}=await db.from('ttr_reviews').delete().eq('id',id).eq('updated_at',r.updated_at).select('id');await confirmWriteResult(error,data,id);invalidateReviewCache();await loadReviews();if(!leaving)status('Review deleted.');}
 if(page==='journal'){$('journalTable').addEventListener('click',e=>{const b=e.target.closest('button[data-edit],button[data-delete]');if(!b||!workspaceReady||leaving)return;if(b.hasAttribute('data-edit')){if(canEditReview(reviewById(b.dataset.edit)))location.assign(pageUrls.entry+'?edit='+encodeURIComponent(b.dataset.edit));}else if(can('review.delete'))remove(b.dataset.delete).catch(e=>status(e.message,true));});$('filterDate').onchange=$('filterTable').onchange=$('search').oninput=render;$('reloadJournal').onclick=()=>refreshWorkspace().catch(e=>status(e.message,true));}if(page==='entry')$('refresh').onclick=async()=>{try{if(!await revalidateAuthorization())return;await loadRefs();if(leaving)return;context();await loadReviews();if(!leaving)status('Refreshed.');}catch(e){if(!leaving)status(e.message,true);}};
