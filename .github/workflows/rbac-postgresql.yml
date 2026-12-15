@@ -6,6 +6,14 @@ name: TTR PostgreSQL RBAC Tests
       - release/v0.9.0-performance
     paths:
       - 'db/rbac-06/**'
+      - 'tests/**'
+      - 'permissions.js'
+      - 'role-ui.js'
+      - 'app.js'
+      - 'data-cache.js'
+      - '*.html'
+      - 'schedule-import.js'
+      - 'resource-loader.js'
       - '.github/workflows/rbac-postgresql.yml'
   workflow_dispatch: {}
 
@@ -13,6 +21,21 @@ permissions:
   contents: read
 
 jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run frontend authorization tests
+        run: |
+          node --version
+          node tests/permissions.test.js
+          node tests/authorization-lifecycle.test.js
+          node tests/role-ui.test.js
+          node tests/cache-authorization.test.js
+
   rehearsal:
     runs-on: ubuntu-latest
     timeout-minutes: 10

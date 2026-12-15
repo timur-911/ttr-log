@@ -219,5 +219,108 @@ DO $test$ DECLARE n bigint; BEGIN
 BEGIN UPDATE public.profiles SET role='operator' WHERE user_id='00000000-0000-4000-8000-000000000002'; RAISE EXCEPTION 'FAIL: legacy role accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
 END $test$;
 \echo PASS 45 legacy operator role rejected
+RESET ROLE;
+INSERT INTO public.profiles(user_id,role) VALUES ('00000000-0000-4000-8000-000000000001','admin');
+UPDATE public.profiles SET role='match_official' WHERE user_id='00000000-0000-4000-8000-000000000003';
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+DO $test$ DECLARE n bigint; BEGIN
+BEGIN UPDATE public.profiles SET role='admin' WHERE user_id='00000000-0000-4000-8000-000000000003'; RAISE EXCEPTION 'FAIL: match official foreign profile escalation denied unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $test$;
+\echo PASS 46 match official foreign profile escalation denied
+DO $test$ DECLARE n bigint; BEGIN
+UPDATE public.teams SET note='forbidden' WHERE id=1; GET DIAGNOSTICS n=ROW_COUNT; IF n<>0 THEN RAISE EXCEPTION 'FAIL: match official reference update denied, affected %',n; END IF;
+END $test$;
+\echo PASS 47 match official reference update denied
+DO $test$ DECLARE n bigint; BEGIN
+BEGIN INSERT INTO public.team_matches(id,note) VALUES (99,'forbidden'); RAISE EXCEPTION 'FAIL: match official schedule insert denied unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $test$;
+\echo PASS 48 match official schedule insert denied
+DO $test$ DECLARE n bigint; BEGIN
+UPDATE public.ttr_reviews SET notes='mixed-own' WHERE id IN ('10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003'); GET DIAGNOSTICS n=ROW_COUNT; IF n<>1 THEN RAISE EXCEPTION 'FAIL: match official mixed ownership update only own, affected %',n; END IF;
+END $test$;
+\echo PASS 49 match official mixed ownership update only own
+DO $test$ DECLARE n bigint; BEGIN
+IF ((select notes='seed-3' from public.ttr_reviews where id='10000000-0000-4000-8000-000000000003')) IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: foreign record unchanged after denied and mixed edits'; END IF;
+END $test$;
+\echo PASS 50 foreign record unchanged after denied and mixed edits
+DO $test$ DECLARE n bigint; BEGIN
+IF ((select notes='mixed-own' from public.ttr_reviews where id='10000000-0000-4000-8000-000000000002')) IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: own record changed after mixed edit'; END IF;
+END $test$;
+\echo PASS 51 own record changed after mixed edit
+RESET ROLE;
+UPDATE public.profiles SET role='observer' WHERE user_id='00000000-0000-4000-8000-000000000002';
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+DO $test$ DECLARE n bigint; BEGIN
+IF (NOT public.ttr_can_write_reviews()) IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: downgrade writer permission revoked'; END IF;
+END $test$;
+\echo PASS 52 downgrade writer permission revoked
+DO $test$ DECLARE n bigint; BEGIN
+UPDATE public.ttr_reviews SET notes='forbidden' WHERE id='10000000-0000-4000-8000-000000000002'; GET DIAGNOSTICS n=ROW_COUNT; IF n<>0 THEN RAISE EXCEPTION 'FAIL: downgrade own edit denied, affected %',n; END IF;
+END $test$;
+\echo PASS 53 downgrade own edit denied
+DO $test$ DECLARE n bigint; BEGIN
+BEGIN INSERT INTO public.ttr_reviews(id,created_by,notes) VALUES ('10000000-0000-4000-8000-000000000050','00000000-0000-4000-8000-000000000002','forbidden'); RAISE EXCEPTION 'FAIL: downgrade insert denied unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $test$;
+\echo PASS 54 downgrade insert denied
+DO $test$ DECLARE n bigint; BEGIN
+IF ((select notes='mixed-own' from public.ttr_reviews where id='10000000-0000-4000-8000-000000000002')) IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: downgrade data unchanged'; END IF;
+END $test$;
+\echo PASS 55 downgrade data unchanged
+RESET ROLE;
+UPDATE public.profiles SET role='match_official' WHERE user_id='00000000-0000-4000-8000-000000000002';
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+DO $test$ DECLARE n bigint; BEGIN
+IF (public.ttr_can_write_reviews()) IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: promotion writer permission restored'; END IF;
+END $test$;
+\echo PASS 56 promotion writer permission restored
+DO $test$ DECLARE n bigint; BEGIN
+UPDATE public.ttr_reviews SET notes='restored' WHERE id='10000000-0000-4000-8000-000000000002'; GET DIAGNOSTICS n=ROW_COUNT; IF n<>1 THEN RAISE EXCEPTION 'FAIL: promotion own update restored, affected %',n; END IF;
+END $test$;
+\echo PASS 57 promotion own update restored
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
+DO $test$ DECLARE n bigint; BEGIN
+UPDATE public.teams SET note='forbidden' WHERE id=1; GET DIAGNOSTICS n=ROW_COUNT; IF n<>0 THEN RAISE EXCEPTION 'FAIL: observer reference update denied, affected %',n; END IF;
+END $test$;
+\echo PASS 58 observer reference update denied
+DO $test$ DECLARE n bigint; BEGIN
+BEGIN UPDATE public.profiles SET role='admin' WHERE user_id='00000000-0000-4000-8000-000000000002'; RAISE EXCEPTION 'FAIL: observer foreign profile escalation denied unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $test$;
+\echo PASS 59 observer foreign profile escalation denied
+DO $test$ DECLARE n bigint; BEGIN
+IF ((select notes='seed-4' from public.ttr_reviews where id='10000000-0000-4000-8000-000000000004')) IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: observer historical record unchanged'; END IF;
+END $test$;
+\echo PASS 60 observer historical record unchanged
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+DO $test$ DECLARE n bigint; BEGIN
+UPDATE public.teams SET note='admin' WHERE id=1; GET DIAGNOSTICS n=ROW_COUNT; IF n<>1 THEN RAISE EXCEPTION 'FAIL: administrator reference update allowed, affected %',n; END IF;
+END $test$;
+\echo PASS 61 administrator reference update allowed
+DO $test$ DECLARE n bigint; BEGIN
+BEGIN UPDATE public.profiles SET role='admin' WHERE user_id='00000000-0000-4000-8000-000000000004'; RAISE EXCEPTION 'FAIL: administrator direct profile role escalation denied unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $test$;
+\echo PASS 62 administrator direct profile role escalation denied
+RESET ROLE;
+DO $test$ DECLARE n bigint; BEGIN
+IF ((select role='observer' from public.profiles where user_id='00000000-0000-4000-8000-000000000004')) IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: denied profile escalation preserved observer'; END IF;
+END $test$;
+\echo PASS 63 denied profile escalation preserved observer
+DO $test$ DECLARE n bigint; BEGIN
+IF (NOT EXISTS (select 1 from public.team_matches where id=99)) IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: denied schedule insert left no row'; END IF;
+END $test$;
+\echo PASS 64 denied schedule insert left no row
+DO $test$ DECLARE n bigint; BEGIN
+IF (NOT EXISTS (select 1 from public.ttr_reviews where id IN ('10000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000013','10000000-0000-4000-8000-000000000050'))) IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: denied review inserts left no rows'; END IF;
+END $test$;
+\echo PASS 65 denied review inserts left no rows
 ROLLBACK;
-\echo 45 synthetic authorization scenarios passed; test mutations rolled back.
+\echo 65 synthetic authorization scenarios passed; test mutations rolled back.

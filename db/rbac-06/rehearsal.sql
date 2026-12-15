@@ -52,4 +52,4 @@ COMMIT;
 \set expected_data :after_data
 \ir rollback.sql
 \ir preflight.sql
-\echo Rehearsal completed: forward, 45 synthetic scenarios, exact rollback.
+\echo Rehearsal completed: forward, 65 synthetic scenarios, exact rollback.
