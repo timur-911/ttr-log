@@ -7,3 +7,7 @@
 - Production read-only baseline: PostgreSQL 17.12; 1 admin / 3 old observers; 60 native / 130 combined / 97 angles. Eight read-only precondition checks and 15 static package checks passed in prior audit.
 - Full-schema Supabase Auth/PostgREST/RLS, real validation trigger, Realtime, compatibility, advisors, backup/restore and performance remain mandatory release gates. Synthetic rehearsal does not prove real schema migration or production security.
 - No production DDL/DML or migration history changes.
+
+## RBAC-08 expanded regression
+- Release [run #3](https://github.com/timur-911/ttr-log/actions/runs/49622204874), commit a6527dc7fac7aa585bd362e0afa415e84800eef6: frontend 307/307, PostgreSQL 65/65, exact rollback PASS.
+- Staging [run #1](https://github.com/timur-911/ttr-log-staging/actions/runs/49622340592), commit b85173039cda1fa423f6882a98116a4bf5489800: authorization job 406/406, including 99 mock assertions. Full real Supabase and browser regression remain pending.
