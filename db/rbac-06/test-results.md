@@ -1,7 +1,9 @@
 # RBAC-06 test status
 
-- Production read-only inventory and manifest query: completed (PostgreSQL 17.12; 1 admin / 3 old observer; 60/130/97).
-- Source review: completed; explicit SQL transactions, role constraints, policy and function grants, identity guard, deterministic manifests and rollback assertions implemented.
-- Synthetic PostgreSQL rehearsal: 45 scenarios authored; NOT RUN. Local PostgreSQL/psql/Supabase CLI unavailable; package registry DNS unavailable; no separate Supabase branch returned. Do not report test assertions as passed.
-- Full-schema Supabase RLS/API, Auth, Realtime, compatibility, advisors and performance: pending. Synthetic fixture intentionally uses simplified business validation and auth.uid; it is not a Supabase instance and is not a substitute for real integration tests.
+- MIG-ADR-10 — Owner Membership Validation: APPROVED 2026-12-15. Existing owner email predicate retained; valid TTR membership additionally required, independent of primary role. No production deployment authorization implied.
+- RBAC-06A — COMPLETED. GitHub Actions [run #1](https://github.com/timur-911/ttr-log/actions/runs/49617309310), commit 83a8bed6b58ad3946ed3ccdec38fc94f2d1753eb, 2026-12-15, PostgreSQL 17.12. Job rehearsal succeeded.
+- CI-01 through CI-10: PASS in synthetic environment. Forward migration, 45/45 authorization scenarios (16 Match Official, 8 Observer, 12 Administrator, 4 owner entitlement, 2 missing profile, 2 anonymous, 1 legacy role), test transaction rollback, reverse migration and exact profile/schema/data fingerprint restoration passed.
+- Warnings: checkout@v4 Node.js 20 deprecation; PostgreSQL local socket trust authentication in disposable container. No blocking failures. Do not use disposable credentials in production.
+- Production read-only baseline: PostgreSQL 17.12; 1 admin / 3 old observers; 60 native / 130 combined / 97 angles. Eight read-only precondition checks and 15 static package checks passed in prior audit.
+- Full-schema Supabase Auth/PostgREST/RLS, real validation trigger, Realtime, compatibility, advisors, backup/restore and performance remain mandatory release gates. Synthetic rehearsal does not prove real schema migration or production security.
 - No production DDL/DML or migration history changes.
