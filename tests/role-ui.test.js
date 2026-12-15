@@ -5,16 +5,16 @@ for(const name of ['permissions.js','role-ui.js'])vm.runInNewContext(fs.readFile
 const P=sandbox.window.TTRPermissions,U=sandbox.window.TTRRoleUI;
 let n=0;const eq=(a,b,m)=>{assert.equal(a,b,m);n++;};
 const pages=['entry','journal','dashboard','statistics','export','loginLog'];
-for(const role of ['admin','operator','observer']){
+for(const role of ['admin','match_official','observer']){
  for(const owner of [false,true]){
   const c=P.context('u1',role,owner),links=pages.map(p=>({dataset:{navPage:p},hidden:true}));
   U.applyNavigation({querySelectorAll:()=>links},c);
   for(const link of links)eq(link.hidden,link.dataset.navPage==='entry'?role==='observer':link.dataset.navPage==='loginLog'?!owner:false,role+' nav '+link.dataset.navPage);
-  eq(U.describe(c).name,({admin:'Administrator',operator:'Operator',observer:'Observer'})[role],'name');
+  eq(U.describe(c).name,({admin:'Administrator',match_official:'Match Official',observer:'Observer'})[role],'name');
   eq(U.showActions(c),role!=='observer','actions column');
   for(const author of ['u1','u2']){
    const actions=U.recordActions(c,{id:'r',created_by:author});
-   eq(actions.edit,role==='admin'||(role==='operator'&&author==='u1'),'edit');
+   eq(actions.edit,role==='admin'||(role==='match_official'&&author==='u1'),'edit');
    eq(actions.delete,role==='admin','delete');
   }
  }

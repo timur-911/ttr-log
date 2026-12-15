@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const P=root.TTRPermissions;
- const names=Object.freeze({admin:'Administrator',operator:'Operator',observer:'Observer'});
+ const names=Object.freeze({admin:'Administrator',match_official:'Match Official',observer:'Observer'});
  function describe(c){
   if(!P.validContext(c))return {name:'',note:''};
   return {name:names[c.role],note:P.can('review.delete',c)?'Full operational access':P.can('review.create',c)?'Create and edit your own reviews':'Read-only · export available'};

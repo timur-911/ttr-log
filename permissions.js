@@ -1,11 +1,11 @@
 /* TTR Log RBAC-04. UI policy only; PostgreSQL RLS is authoritative. */
 (function(root){
  'use strict';
- const roles=Object.freeze(['admin','operator','observer']);
+ const roles=Object.freeze(['admin','match_official','observer']);
  const permissions=Object.freeze(['review.read','review.create','review.update.own','review.update.any','review.delete','schedule.read','schedule.manage','schedule.import','reference.read','reference.manage','analytics.read','data.export','audit.read']);
  const read=['review.read','schedule.read','reference.read','analytics.read','data.export'];
  const write=['review.create','review.update.own'];
- const matrix=Object.freeze({observer:Object.freeze([...read]),operator:Object.freeze([...read,...write]),admin:Object.freeze([...read,...write,'review.update.any','review.delete','schedule.manage','schedule.import','reference.manage'])});
+ const matrix=Object.freeze({observer:Object.freeze([...read]),match_official:Object.freeze([...read,...write]),admin:Object.freeze([...read,...write,'review.update.any','review.delete','schedule.manage','schedule.import','reference.manage'])});
  const pages=Object.freeze({entry:'review.create',journal:'review.read',dashboard:'analytics.read',statistics:'analytics.read',export:'data.export',loginLog:'audit.read'});
  const validId=v=>typeof v==='string'&&v.trim().length>0;
  const validRole=v=>roles.includes(v);

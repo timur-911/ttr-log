@@ -11,7 +11,7 @@ const own={id:'r1',created_by:'u1'},other={id:'r2',created_by:'u2'};
 const read=['review.read','schedule.read','reference.read','analytics.read','data.export'];
 const write=['review.create','review.update.own'];
 const admin=['review.update.any','review.delete','schedule.manage','schedule.import','reference.manage'];
-for(const role of ['admin','operator','observer']){
+for(const role of ['admin','match_official','observer']){
  const c=P.context('u1',role);
  for(const perm of P.permissions)check(role+' '+perm,P.can(perm,c,own),read.includes(perm)||(role!=='observer'&&write.includes(perm))||(role==='admin'&&admin.includes(perm)));
  check(role+' own edit',P.canEdit(c,own),role!=='observer');
