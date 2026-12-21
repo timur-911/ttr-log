@@ -191,3 +191,6 @@ Umpire summary and calling-official table display Correct, Wrong and Inconclusiv
 
 ## v0.7.38 — Shared bar origins and DEI sample guidance
 All Dashboard inline table bars precede numeric labels, ensuring identical left origins and fixed track widths within each column at each breakpoint. DEI remains calculated from one known outcome, with scores muted below five; hover text and methodology describe preliminary comparison from ten and more informative estimates around 30–50. No hard cutoff, no calculation or database changes.
+
+## v0.9.0-ui — UI refresh (21.12.2026)
+Frontend only; no database, RLS or Supabase changes; RC12 (0.9.0-rc12) runtime logic retained. New login screen; header with selected tournament, TTR regulations link and user line (name · role · last update). New Tournament page (event selector, Chengdu roster, TTR MOs per date, PDF daily umpire schedule import moved from New TTR). New TTR: regulation challenge types 1–10 with Normal order / Frequent first, Review details layout with Points score and Game No., two unsuccessful reviews limit per player/pair. Statistics renamed Quick Stats; Service Toss Angle moved to a Dashboard tab. Released as d8ab621 from Staging 532569c; record, checks and rollback: ttr-log-staging docs/releases/2026-12-21-ui-refresh.md.
