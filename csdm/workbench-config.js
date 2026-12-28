@@ -1,5 +1,8 @@
-// Where the workbench finds the database. Empty until the schedule engine is
-// installed on the database (release plan step 7): until then the page says
-// it is not connected and does nothing. Filled at deployment
-// with the project URL and its public (anon) key — never a service key.
-window.TTR_WORKBENCH_CONFIG = Object.freeze({ url: '', anonKey: '', functionsUrl: '' });
+// Where the workbench finds the database: the project URL and its publishable
+// key (the same public key app.js uses), never a secret key. The schedule
+// engine answers only while it is switched on (db/csdm/release/gate.sql).
+window.TTR_WORKBENCH_CONFIG = Object.freeze({
+  url: 'https://nsxtbsmcmwmjyelhfyum.supabase.co',
+  anonKey: 'sb_publishable_EHJLLPzOLtj_kOMVio5MVw_MZLSggp-',
+  functionsUrl: 'https://nsxtbsmcmwmjyelhfyum.supabase.co/functions/v1',
+});
